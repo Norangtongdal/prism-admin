@@ -1,0 +1,63 @@
+# Prism Admin
+
+Private admin interface for Prism, deployed as a Cloudflare Worker at `https://aprism.bdev.io`. Hono owns login/session handling and proxies authenticated `/api/admin/*` requests through a Service Binding to `prism-api`; React/Vite provides the static admin shell.
+
+## Local development
+
+Requirements: Node.js compatible with Vite 8 and npm.
+
+```sh
+npm ci
+cp .dev.vars.example .dev.vars
+# Replace all three values in .dev.vars with local-only values.
+npm run dev
+```
+
+The Worker reads these values only from Cloudflare Worker secrets at runtime; `.dev.vars` is ignored and must never be committed:
+
+| Name | Purpose |
+| --- | --- |
+| `ADMIN_PASSWORD` | Password entered on the admin login screen |
+| `SESSION_SECRET` | HMAC key for signed, 12-hour session cookies |
+| `ADMIN_TOKEN` | Server-to-server bearer token expected by prism-api |
+
+If any of `ADMIN_PASSWORD`, `SESSION_SECRET`, or `ADMIN_TOKEN` is missing, login fails closed with `503 login_disabled`; the authenticated proxy also returns `503` if its token is unavailable.
+
+## Current admin API proxy contract
+
+`/api/admin/*` requires a valid signed session cookie and maps its suffix to `/v1/admin/*` on the `PRISM_API` Service Binding. The proxy removes browser `Cookie` and `Authorization` headers, injects the `ADMIN_TOKEN` bearer credential, and forwards request/response status and body. This prefix is a scaffold assumption pending the prism-api admin route contract; update the single `PRISM_API_ADMIN_PREFIX` constant in `src/worker.ts` when the API contract is delivered.
+
+Mutating API requests require `Content-Type: application/json`. The session cookie is HttpOnly, Secure, SameSite=Strict, scoped to `/`, and expires after 12 hours. API responses are no-store; CSP and other browser security headers are set for Worker and static asset responses.
+
+## Checks
+
+```sh
+npm run typecheck
+npm test
+npm run build
+```
+
+## Go live
+
+1. Create the private GitHub repository and push the local repository after reviewing the staged scaffold:
+
+   ```sh
+   gh repo create Norangtongdal/prism-admin --private
+   ```
+
+2. From this repository, set the three Worker secrets. Use unique strong values; set the same `ADMIN_TOKEN` in prism-api's Worker secret through its separately authorized release workflow:
+
+   ```sh
+   npx wrangler secret put ADMIN_PASSWORD
+   npx wrangler secret put SESSION_SECRET
+   npx wrangler secret put ADMIN_TOKEN
+   ```
+
+3. Confirm the `prism-api` Worker is available as a Service Binding in this Cloudflare account and that the `aprism.bdev.io` custom domain is ready.
+4. Deploy only after explicit approval for the production deployment:
+
+   ```sh
+   npm run deploy
+   ```
+
+Creating a GitHub repository, pushing, setting production secrets, and deploying have not been performed.

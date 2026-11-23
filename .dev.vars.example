@@ -1,0 +1,3 @@
+ADMIN_PASSWORD=replace-with-a-long-random-password
+SESSION_SECRET=replace-with-at-least-32-random-bytes
+ADMIN_TOKEN=replace-with-the-prism-api-admin-token
