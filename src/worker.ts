@@ -3,7 +3,7 @@ import { createSession, hasAuthSecrets, isAuthenticated, sessionCookie, verifyPa
 import type { Env } from "./types";
 
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
-export const PRISM_API_ADMIN_PREFIX = "/v1/admin";
+export const PRISM_API_ADMIN_PREFIX = "/admin/api";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 type Variables = { authenticated: boolean };

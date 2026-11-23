@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { CommentsScreen } from "./comments-screen";
+import { IssuesScreen } from "./issues-screen";
 
 type AuthState = "loading" | "logged-out" | "logged-in";
+type Screen = "comments" | "issues";
 
 async function readSession(): Promise<boolean> {
   const response = await fetch("/api/session", { credentials: "same-origin" });
@@ -11,6 +14,7 @@ async function readSession(): Promise<boolean> {
 
 export function AdminApp() {
   const [auth, setAuth] = useState<AuthState>("loading");
+  const [screen, setScreen] = useState<Screen>("comments");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -67,22 +71,14 @@ export function AdminApp() {
         <a className="wordmark" href="/" aria-label="Prism 관리자 홈"><span className="brand-mark">P</span><span>Prism<span className="wordmark-light"> Admin</span></span></a>
         <p className="nav-label">관리</p>
         <nav aria-label="관리 메뉴">
-          <a className="nav-item active" href="#comments"><span aria-hidden="true">▤</span>댓글 관리</a>
-          <a className="nav-item" href="#issues"><span aria-hidden="true">＋</span>이슈 등록</a>
+          <button className={`nav-item ${screen === "comments" ? "active" : ""}`} onClick={() => setScreen("comments")}><span aria-hidden="true">▤</span>댓글 관리</button>
+          <button className={`nav-item ${screen === "issues" ? "active" : ""}`} onClick={() => setScreen("issues")}><span aria-hidden="true">＋</span>이슈 등록</button>
         </nav>
         <div className="sidebar-footer"><span className="status-dot" />관리자 세션 활성</div>
       </aside>
       <main className="main-panel">
-        <header className="topbar"><div><p className="eyebrow">WORKSPACE</p><h1>관리자 대시보드</h1></div><button className="logout-button" onClick={() => void logout()}>로그아웃</button></header>
-        <section className="welcome-card">
-          <p className="eyebrow">PRISM CONTENT TOOLS</p>
-          <h2>관리 도구를 준비하고 있습니다.</h2>
-          <p className="muted">댓글 관리와 이슈 등록 화면은 API 연결 규격이 확정되면 제공됩니다.</p>
-        </section>
-        <section className="placeholder-grid" aria-label="관리 기능">
-          <article className="placeholder-card" id="comments"><span className="card-icon">▤</span><h3>댓글 관리</h3><p>신고된 댓글과 최근 댓글을 확인하고 관리합니다.</p><span className="coming-soon">화면 준비 중</span></article>
-          <article className="placeholder-card" id="issues"><span className="card-icon issue-icon">＋</span><h3>이슈 등록</h3><p>팀 이슈를 만들고 등록된 이슈를 관리합니다.</p><span className="coming-soon">화면 준비 중</span></article>
-        </section>
+        <header className="topbar"><div><p className="eyebrow">WORKSPACE</p><h1>{screen === "comments" ? "댓글 관리" : "이슈 등록"}</h1></div><button className="logout-button" onClick={() => void logout()}>로그아웃</button></header>
+        {screen === "comments" ? <CommentsScreen /> : <IssuesScreen />}
       </main>
     </div>
   );

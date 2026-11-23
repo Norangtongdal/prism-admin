@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/worker";
+import { PRISM_API_ADMIN_PREFIX } from "../src/worker";
 import { createSession, verifySession } from "../src/auth";
 import type { Env } from "../src/types";
 
@@ -46,32 +47,51 @@ describe("admin authentication and proxy", () => {
     expect(await verifySession(env(), token ?? undefined, now + 12 * 60 * 60 * 1000)).toBeNull();
   });
 
-  it("requires a valid session before proxying and injects only the server token", async () => {
+  it("uses the prism-api admin prefix and requires a valid session before proxying", async () => {
     const binding = env().PRISM_API;
-    const unauthenticated = await app.request("/api/admin/comments?sort=recent", { headers: { Authorization: "Bearer browser-token" } }, env({ PRISM_API: binding }));
+    expect(PRISM_API_ADMIN_PREFIX).toBe("/admin/api");
+    const unauthenticated = await app.request("/api/admin/comments?status=recent", { headers: { Authorization: "Bearer browser-token" } }, env({ PRISM_API: binding }));
     expect(unauthenticated.status).toBe(401);
     expect(binding.fetch).not.toHaveBeenCalled();
+  });
 
+  it("proxies comment and issue route methods, queries, JSON bodies, and the server token", async () => {
+    const binding = env().PRISM_API;
     const signed = await createSession(env());
-    const response = await app.request("/api/admin/comments?sort=recent", {
-      method: "POST",
-      headers: {
-        Cookie: `prism_admin_session=${signed}`,
-        Authorization: "Bearer browser-token",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ body: "hello" }),
-    }, env({ PRISM_API: binding }));
+    const calls: Array<{ path: string; method: string; body?: string; expectedPath: string; expectedMethod: string; expectedBody?: string }> = [
+      { path: "/comments?status=reported&limit=50&offset=0", method: "GET", expectedPath: "/admin/api/comments", expectedMethod: "GET" },
+      { path: "/comments/3/hide", method: "POST", body: "{}", expectedPath: "/admin/api/comments/3/hide", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/comments/3/unhide", method: "POST", body: "{}", expectedPath: "/admin/api/comments/3/unhide", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/comments/3", method: "DELETE", body: "{}", expectedPath: "/admin/api/comments/3", expectedMethod: "DELETE", expectedBody: "{}" },
+      { path: "/issues", method: "GET", expectedPath: "/admin/api/issues", expectedMethod: "GET" },
+      { path: "/issues", method: "POST", body: "{\"title\":\"new\"}", expectedPath: "/admin/api/issues", expectedMethod: "POST", expectedBody: "{\"title\":\"new\"}" },
+      { path: "/issues/8", method: "GET", expectedPath: "/admin/api/issues/8", expectedMethod: "GET" },
+      { path: "/issues/8", method: "PUT", body: "{\"title\":\"edit\"}", expectedPath: "/admin/api/issues/8", expectedMethod: "PUT", expectedBody: "{\"title\":\"edit\"}" },
+    ];
 
-    expect(response.status).toBe(201);
-    const forwarded = vi.mocked(binding.fetch).mock.calls[0]?.[0];
-    expect(forwarded).toBeInstanceOf(Request);
-    const request = forwarded as Request;
-    expect(new URL(request.url).pathname).toBe("/v1/admin/comments");
-    expect(new URL(request.url).search).toBe("?sort=recent");
-    expect(request.headers.get("Authorization")).toBe("Bearer server-admin-token");
-    expect(request.headers.get("Cookie")).toBeNull();
-    expect(await request.text()).toBe(JSON.stringify({ body: "hello" }));
+    for (const call of calls) {
+      const response = await app.request(`/api/admin${call.path}`, {
+        method: call.method,
+        headers: {
+          Cookie: `prism_admin_session=${signed}`,
+          Authorization: "Bearer browser-token",
+          ...(call.method === "GET" ? {} : { "Content-Type": "application/json" }),
+        },
+        ...(call.body === undefined ? {} : { body: call.body }),
+      }, env({ PRISM_API: binding }));
+      expect(response.status).toBe(201);
+      const forwarded = vi.mocked(binding.fetch).mock.calls.at(-1)?.[0] as Request;
+      const url = new URL(forwarded.url);
+      expect(url.pathname).toBe(call.expectedPath);
+      if (call.path.includes("?")) expect(url.search).toBe("?status=reported&limit=50&offset=0");
+      expect(forwarded.method).toBe(call.expectedMethod);
+      expect(forwarded.headers.get("Authorization")).toBe("Bearer server-admin-token");
+      expect(forwarded.headers.get("Cookie")).toBeNull();
+      if (call.expectedBody !== undefined) {
+        expect(forwarded.headers.get("Content-Type")).toBe("application/json");
+        expect(await forwarded.text()).toBe(call.expectedBody);
+      }
+    }
   });
 
   it("rejects mutating requests that are not JSON", async () => {

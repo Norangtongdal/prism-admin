@@ -1,0 +1,102 @@
+export const CATEGORIES = ["정치", "사회", "경제", "국제", "환경", "과학·기술", "교육", "문화"] as const;
+export type Category = typeof CATEGORIES[number];
+
+export interface AdminComment {
+  id: number;
+  issue_id: number | null;
+  article_id: number | null;
+  parent_id: number | null;
+  author_id: number;
+  body: string;
+  created_at: number;
+  deleted_at: number | null;
+  admin_hidden_at: number | null;
+  reports: Array<{ reason: string; note: string | null; created_at: number }>;
+}
+
+export interface TeamSource {
+  article_id?: number;
+  provider: string;
+  title: string;
+  published_at: string;
+  url: string;
+  attribution: string;
+}
+
+export interface TeamIssueInput {
+  category: Category;
+  title: string;
+  summary: string;
+  body: string;
+  image_url: string | null;
+  image_attribution: string | null;
+  thought_chips: { important: string[]; opposing_concerns: string[] };
+  sources: TeamSource[];
+}
+
+export interface TeamIssue extends TeamIssueInput {
+  id: number;
+  created_at: number;
+  updated_at: number;
+  sources: Array<TeamSource & { article_id: number }>;
+}
+
+export async function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.method && init.method !== "GET") headers.set("Content-Type", "application/json");
+  const response = await fetch(`/api/admin${path}`, {
+    credentials: "same-origin",
+    ...init,
+    headers,
+  });
+  if (!response.ok) {
+    let message = `요청에 실패했습니다 (${response.status}).`;
+    try {
+      const payload: unknown = await response.json();
+      if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") {
+        message = payload.error === "invalid_input" ? "입력한 내용을 확인해 주세요." : payload.error;
+      }
+    } catch {
+      // Keep the status-based message when the API response is not JSON.
+    }
+    throw new Error(message);
+  }
+  return response.json() as Promise<T>;
+}
+
+const codePointLength = (value: string): number => Array.from(value).length;
+const nonEmptyWithin = (value: string, maximum: number): boolean => value.trim().length > 0 && codePointLength(value) <= maximum;
+const validHttpUrl = (value: string, maximum = 2048): boolean => {
+  if (!value || value.length > maximum) return false;
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+};
+
+export function validateTeamIssue(input: TeamIssueInput): string[] {
+  const errors: string[] = [];
+  if (!CATEGORIES.includes(input.category)) errors.push("카테고리를 선택해 주세요.");
+  if (!nonEmptyWithin(input.title, 160)) errors.push("제목은 1~160자여야 합니다.");
+  if (!nonEmptyWithin(input.summary, 1000)) errors.push("요약은 1~1,000자여야 합니다.");
+  if (!nonEmptyWithin(input.body, 32000)) errors.push("본문은 1~32,000자여야 합니다.");
+  if ((input.image_url === null) !== (input.image_attribution === null)) errors.push("이미지 URL과 출처 표기는 함께 입력하거나 모두 비워 주세요.");
+  if (input.image_url !== null && !validHttpUrl(input.image_url)) errors.push("이미지 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).");
+  if (input.image_attribution !== null && !nonEmptyWithin(input.image_attribution, 240)) errors.push("이미지 출처 표기는 1~240자여야 합니다.");
+  for (const [label, chips] of [["중요한 점", input.thought_chips.important], ["반대 측 우려", input.thought_chips.opposing_concerns]] as const) {
+    if (chips.length > 8 || chips.some(chip => !nonEmptyWithin(chip, 120))) errors.push(`${label}은 각각 최대 8개, 항목당 1~120자여야 합니다.`);
+  }
+  if (input.sources.length < 1 || input.sources.length > 8) errors.push("출처는 1~8개 입력해 주세요.");
+  if (new Set(input.sources.map(source => source.url)).size !== input.sources.length) errors.push("중복된 출처 URL이 있습니다.");
+  input.sources.forEach((source, index) => {
+    const number = index + 1;
+    if (!nonEmptyWithin(source.provider, 80)) errors.push(`${number}번 출처 제공자는 1~80자여야 합니다.`);
+    if (!nonEmptyWithin(source.title, 300)) errors.push(`${number}번 출처 제목은 1~300자여야 합니다.`);
+    if (source.published_at.length > 64 || !Number.isFinite(Date.parse(source.published_at))) errors.push(`${number}번 출처 발행 시각을 확인해 주세요.`);
+    if (!validHttpUrl(source.url)) errors.push(`${number}번 출처 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).`);
+    if (!nonEmptyWithin(source.attribution, 240)) errors.push(`${number}번 출처 표기는 1~240자여야 합니다.`);
+  });
+  return errors;
+}

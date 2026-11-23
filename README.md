@@ -1,6 +1,6 @@
 # Prism Admin
 
-Private admin interface for Prism, deployed as a Cloudflare Worker at `https://aprism.bdev.io`. Hono owns login/session handling and proxies authenticated `/api/admin/*` requests through a Service Binding to `prism-api`; React/Vite provides the static admin shell.
+Private admin interface for Prism, deployed as a Cloudflare Worker at `https://aprism.bdev.io`. Hono owns login/session handling and proxies authenticated `/api/admin/*` requests through a Service Binding to `prism-api`; React/Vite provides comment moderation and team-issue management screens.
 
 ## Local development
 
@@ -23,9 +23,13 @@ The Worker reads these values only from Cloudflare Worker secrets at runtime; `.
 
 If any of `ADMIN_PASSWORD`, `SESSION_SECRET`, or `ADMIN_TOKEN` is missing, login fails closed with `503 login_disabled`; the authenticated proxy also returns `503` if its token is unavailable.
 
-## Current admin API proxy contract
+## Admin API and screens
 
-`/api/admin/*` requires a valid signed session cookie and maps its suffix to `/v1/admin/*` on the `PRISM_API` Service Binding. The proxy removes browser `Cookie` and `Authorization` headers, injects the `ADMIN_TOKEN` bearer credential, and forwards request/response status and body. This prefix is a scaffold assumption pending the prism-api admin route contract; update the single `PRISM_API_ADMIN_PREFIX` constant in `src/worker.ts` when the API contract is delivered.
+`/api/admin/*` requires a valid signed session cookie and maps its suffix to `/admin/api/*` on the `PRISM_API` Service Binding. The proxy removes browser `Cookie` and `Authorization` headers, injects the `ADMIN_TOKEN` bearer credential, and forwards request/response status and body.
+
+The 댓글 관리 screen lists recent or reported comments, pages through results, displays report reasons/notes and hidden status, and confirms hide, unhide, and delete actions. The 이슈 등록 screen lists, creates, and edits team issues with full replacement, dynamic thought chips and sources, and client validation aligned with the API limits. Image attribution is editable for administrators but is not displayed by the public app.
+
+The Service Binding routes are `GET /admin/api/comments?status=recent|reported&limit=50&offset=0`, `POST /admin/api/comments/{id}/hide`, `POST /admin/api/comments/{id}/unhide`, `DELETE /admin/api/comments/{id}`, `GET|POST /admin/api/issues`, and `GET|PUT /admin/api/issues/{id}`. Hide, unhide, and delete carry an empty JSON object from the browser to satisfy the mutation content-type guard; the API ignores those bodies. Issue writes send the complete issue document, including category, title, summary, body, paired image URL/attribution, thought chips, and 1–8 distinct sources.
 
 Mutating API requests require `Content-Type: application/json`. The session cookie is HttpOnly, Secure, SameSite=Strict, scoped to `/`, and expires after 12 hours. API responses are no-store; CSP and other browser security headers are set for Worker and static asset responses.
 
