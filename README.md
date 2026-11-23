@@ -64,4 +64,23 @@ npm run build
    npm run deploy
    ```
 
-Creating a GitHub repository, pushing, setting production secrets, and deploying have not been performed.
+## Production rollout (2026-11-23)
+
+The private repository is `https://github.com/Norangtongdal/prism-admin` with `main` as its default branch. Both `main` and `develop` were pushed. Worker `prism-admin` is deployed to the `aprism.bdev.io` custom domain.
+
+Worker secrets `ADMIN_TOKEN`, `ADMIN_PASSWORD`, and `SESSION_SECRET` are configured. Secret values are intentionally not recorded here.
+
+Read-only production smoke checks passed after deployment:
+
+| Request | Result |
+| --- | --- |
+| `GET /` | 200; SPA shell and CSP present |
+| `GET /api/session` without cookie | 200; `authenticated: false` |
+| `POST /api/login` with incorrect password | 401 |
+| `POST /api/login` with stored password | 200; signed session cookie received |
+| `GET /api/session` with session cookie | 200; `authenticated: true` |
+| `GET /api/admin/issues` without cookie | 401 |
+| `GET /api/admin/issues` with session | 200; JSON `items` array |
+| `GET /api/admin/comments?status=reported` with session | 200; JSON `items` array |
+
+Smoke checks did not create or modify comments or issues.
