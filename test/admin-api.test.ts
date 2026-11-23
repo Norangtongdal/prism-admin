@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { validateTeamIssue, type TeamIssueInput } from "../src/client/admin-api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { adminRequest, validateNoticeInput, validateSuspension, validateTeamIssue, type AdminNoticeInput, type TeamIssueInput } from "../src/client/admin-api";
+
+afterEach(() => vi.unstubAllGlobals());
 
 function validIssue(): TeamIssueInput {
   return {
@@ -33,5 +35,28 @@ describe("team issue client validation", () => {
     expect(validateTeamIssue({ ...issue, image_url: "javascript:alert(1)" })).toContain("이미지 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).");
     expect(validateTeamIssue({ ...issue, sources: [...issue.sources, { ...issue.sources[0] }] })).toContain("중복된 출처 URL이 있습니다.");
     expect(validateTeamIssue({ ...issue, sources: [{ ...issue.sources[0], url: "https://user:pass@example.org/" }] })).toContain("1번 출처 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).");
+  });
+});
+
+describe("extended admin form validation", () => {
+  it("matches notice title/body requirements", () => {
+    const valid: AdminNoticeInput = { title: "점검 안내", body: "서비스 점검을 안내합니다.", published: false, pinned: false };
+    expect(validateNoticeInput(valid)).toEqual([]);
+    expect(validateNoticeInput({ ...valid, title: "가".repeat(121) })).toContain("공지 제목은 1~120자여야 합니다.");
+    expect(validateNoticeInput({ ...valid, body: " " })).toContain("공지 내용은 1~10,000자여야 합니다.");
+    expect(validateNoticeInput({ ...valid, body: "가".repeat(10001) })).toContain("공지 내용은 1~10,000자여야 합니다.");
+  });
+
+  it("accepts optional suspension fields and rejects invalid reason length or past expiry", () => {
+    const now = 1_800_000_000;
+    expect(validateSuspension("", null, now)).toEqual([]);
+    expect(validateSuspension("운영 정책 위반", now + 3600, now)).toEqual([]);
+    expect(validateSuspension("가".repeat(241), null, now)).toContain("정지 사유는 최대 240자까지 입력할 수 있습니다.");
+    expect(validateSuspension("사유", now, now)).toContain("정지 종료 시각은 현재보다 뒤여야 합니다.");
+  });
+
+  it("turns a pin-limit conflict into an actionable Korean message", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "pin_limit" }), { status: 409 })));
+    await expect(adminRequest("/notices", { method: "POST", body: "{}" })).rejects.toThrow("고정할 수 있는 항목은 최대 3개입니다.");
   });
 });

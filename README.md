@@ -33,6 +33,12 @@ The Service Binding routes are `GET /admin/api/comments?status=recent|reported&l
 
 Mutating API requests require `Content-Type: application/json`. The session cookie is HttpOnly, Secure, SameSite=Strict, scoped to `/`, and expires after 12 hours. API responses are no-store; CSP and other browser security headers are set for Worker and static asset responses.
 
+## Extended admin screens (local feature branch)
+
+`feat/admin-extended` adds the 대시보드, 신고 처리, 사용자 관리, 수집 이슈, 팀 이슈 게시, 공지사항, and 관리 작업 기록 screens. The dashboard is the default landing screen. User suspension reasons and optional expiry timestamps are sent as Unix seconds; the audit actor remains `ADMIN`. Team issues are created as drafts. Notice pin-limit conflicts are shown as a Korean maximum-three message.
+
+These screens use the API contract on `prism-api` branch `feat/admin-extended`. They are not included in the deployed `develop` build yet: use requires deploying that API change and applying migration `0024_admin_extended.sql` before publishing this admin branch. Public app display of API notices is handled by the separate `prism-app` workstream.
+
 ## Checks
 
 ```sh

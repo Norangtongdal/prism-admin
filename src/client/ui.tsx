@@ -1,9 +1,25 @@
 import { useEffect, useState } from "react";
+import { AuditScreen } from "./audit-screen";
+import { CrawledIssuesScreen } from "./crawled-issues-screen";
 import { CommentsScreen } from "./comments-screen";
+import { DashboardScreen } from "./dashboard-screen";
 import { IssuesScreen } from "./issues-screen";
+import { NoticesScreen } from "./notices-screen";
+import { ReportsScreen } from "./reports-screen";
+import { UsersScreen } from "./users-screen";
 
 type AuthState = "loading" | "logged-out" | "logged-in";
-type Screen = "comments" | "issues";
+type Screen = "dashboard" | "reports" | "users" | "crawled-issues" | "issues" | "notices" | "audit" | "comments";
+const SCREEN_TITLES: Record<Screen, string> = {
+  dashboard: "대시보드",
+  reports: "신고 처리",
+  users: "사용자 관리",
+  "crawled-issues": "수집 이슈",
+  issues: "팀 이슈",
+  notices: "공지사항",
+  audit: "관리 작업 기록",
+  comments: "댓글 관리",
+};
 
 async function readSession(): Promise<boolean> {
   const response = await fetch("/api/session", { credentials: "same-origin" });
@@ -14,7 +30,7 @@ async function readSession(): Promise<boolean> {
 
 export function AdminApp() {
   const [auth, setAuth] = useState<AuthState>("loading");
-  const [screen, setScreen] = useState<Screen>("comments");
+  const [screen, setScreen] = useState<Screen>("dashboard");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -71,14 +87,27 @@ export function AdminApp() {
         <a className="wordmark" href="/" aria-label="Prism 관리자 홈"><span className="brand-mark">P</span><span>Prism<span className="wordmark-light"> Admin</span></span></a>
         <p className="nav-label">관리</p>
         <nav aria-label="관리 메뉴">
+          <button className={`nav-item ${screen === "dashboard" ? "active" : ""}`} onClick={() => setScreen("dashboard")}><span aria-hidden="true">◫</span>대시보드</button>
+          <button className={`nav-item ${screen === "reports" ? "active" : ""}`} onClick={() => setScreen("reports")}><span aria-hidden="true">⚑</span>신고 처리</button>
+          <button className={`nav-item ${screen === "users" ? "active" : ""}`} onClick={() => setScreen("users")}><span aria-hidden="true">♙</span>사용자 관리</button>
+          <button className={`nav-item ${screen === "crawled-issues" ? "active" : ""}`} onClick={() => setScreen("crawled-issues")}><span aria-hidden="true">⌕</span>수집 이슈</button>
+          <button className={`nav-item ${screen === "issues" ? "active" : ""}`} onClick={() => setScreen("issues")}><span aria-hidden="true">＋</span>팀 이슈</button>
+          <button className={`nav-item ${screen === "notices" ? "active" : ""}`} onClick={() => setScreen("notices")}><span aria-hidden="true">▣</span>공지사항</button>
+          <button className={`nav-item ${screen === "audit" ? "active" : ""}`} onClick={() => setScreen("audit")}><span aria-hidden="true">≡</span>관리 작업 기록</button>
           <button className={`nav-item ${screen === "comments" ? "active" : ""}`} onClick={() => setScreen("comments")}><span aria-hidden="true">▤</span>댓글 관리</button>
-          <button className={`nav-item ${screen === "issues" ? "active" : ""}`} onClick={() => setScreen("issues")}><span aria-hidden="true">＋</span>이슈 등록</button>
         </nav>
         <div className="sidebar-footer"><span className="status-dot" />관리자 세션 활성</div>
       </aside>
       <main className="main-panel">
-        <header className="topbar"><div><p className="eyebrow">WORKSPACE</p><h1>{screen === "comments" ? "댓글 관리" : "이슈 등록"}</h1></div><button className="logout-button" onClick={() => void logout()}>로그아웃</button></header>
-        {screen === "comments" ? <CommentsScreen /> : <IssuesScreen />}
+        <header className="topbar"><div><p className="eyebrow">WORKSPACE</p><h1>{SCREEN_TITLES[screen]}</h1></div><button className="logout-button" onClick={() => void logout()}>로그아웃</button></header>
+        {screen === "dashboard" && <DashboardScreen />}
+        {screen === "reports" && <ReportsScreen />}
+        {screen === "users" && <UsersScreen />}
+        {screen === "crawled-issues" && <CrawledIssuesScreen />}
+        {screen === "issues" && <IssuesScreen />}
+        {screen === "notices" && <NoticesScreen />}
+        {screen === "audit" && <AuditScreen />}
+        {screen === "comments" && <CommentsScreen />}
       </main>
     </div>
   );

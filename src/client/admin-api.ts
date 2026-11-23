@@ -38,7 +38,93 @@ export interface TeamIssue extends TeamIssueInput {
   id: number;
   created_at: number;
   updated_at: number;
+  status: "draft" | "published";
   sources: Array<TeamSource & { article_id: number }>;
+}
+
+export interface AdminDashboard {
+  day: { date: string; time_zone: string; signups: number; comments: number; reports: number };
+  open_reports: number;
+  issues: { live: number; archived: number; team_published: number; team_draft: number; hidden: number };
+  ai_spend: { month: string; spent_micros: number };
+  last_scheduled_run: null | { started_at: number; finished_at: number; status: string; summary: unknown };
+}
+
+export interface AdminReport {
+  id: number;
+  comment_id: number;
+  reporter_id: number;
+  reason: string;
+  note: string | null;
+  block_user: number;
+  created_at: number;
+  resolution: null;
+  resolved_at: null;
+  resolved_by: null;
+  body: string;
+  comment_author_id: number;
+  issue_id: number | null;
+}
+
+export interface AdminUserSummary {
+  id: number;
+  nickname: string;
+  email: string;
+  created_at: number;
+  suspended_at: number | null;
+  suspension_reason: string | null;
+  suspended_until: number | null;
+}
+
+export interface AdminUser extends AdminUserSummary {
+  comments: Array<{
+    id: number;
+    issue_id: number | null;
+    article_id: number | null;
+    parent_id: number | null;
+    body: string;
+    created_at: number;
+    edited_at: number | null;
+    deleted_at: number | null;
+    admin_hidden_at: number | null;
+  }>;
+}
+
+export interface CrawledIssue {
+  id: number;
+  title: string;
+  category: Category;
+  updated_at: number;
+  live: number;
+  hidden_at: number | null;
+  pinned_position: number | null;
+}
+
+export interface AdminNotice {
+  id: number;
+  title: string;
+  body: string;
+  published: number;
+  pinned: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface AdminNoticeInput {
+  title: string;
+  body: string;
+  published: boolean;
+  pinned: boolean;
+}
+
+export interface AdminAuditEntry {
+  id: number;
+  actor: "ADMIN";
+  action: string;
+  target_type: string;
+  target_id: string;
+  summary: unknown;
+  created_at: number;
 }
 
 export async function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -54,7 +140,9 @@ export async function adminRequest<T>(path: string, init: RequestInit = {}): Pro
     try {
       const payload: unknown = await response.json();
       if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") {
-        message = payload.error === "invalid_input" ? "입력한 내용을 확인해 주세요." : payload.error;
+        message = payload.error === "invalid_input" ? "입력한 내용을 확인해 주세요."
+          : payload.error === "pin_limit" ? "고정할 수 있는 항목은 최대 3개입니다."
+            : payload.error;
       }
     } catch {
       // Keep the status-based message when the API response is not JSON.
@@ -98,5 +186,19 @@ export function validateTeamIssue(input: TeamIssueInput): string[] {
     if (!validHttpUrl(source.url)) errors.push(`${number}번 출처 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).`);
     if (!nonEmptyWithin(source.attribution, 240)) errors.push(`${number}번 출처 표기는 1~240자여야 합니다.`);
   });
+  return errors;
+}
+
+export function validateNoticeInput(input: AdminNoticeInput): string[] {
+  const errors: string[] = [];
+  if (!input.title.trim() || codePointLength(input.title.trim()) > 120) errors.push("공지 제목은 1~120자여야 합니다.");
+  if (!input.body.trim() || codePointLength(input.body.trim()) > 10000) errors.push("공지 내용은 1~10,000자여야 합니다.");
+  return errors;
+}
+
+export function validateSuspension(reason: string, until: number | null, now = Math.floor(Date.now() / 1000)): string[] {
+  const errors: string[] = [];
+  if (codePointLength(reason) > 240) errors.push("정지 사유는 최대 240자까지 입력할 수 있습니다.");
+  if (until !== null && (!Number.isSafeInteger(until) || until <= now)) errors.push("정지 종료 시각은 현재보다 뒤여야 합니다.");
   return errors;
 }

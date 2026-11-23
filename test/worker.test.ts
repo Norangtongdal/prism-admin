@@ -59,14 +59,35 @@ describe("admin authentication and proxy", () => {
     const binding = env().PRISM_API;
     const signed = await createSession(env());
     const calls: Array<{ path: string; method: string; body?: string; expectedPath: string; expectedMethod: string; expectedBody?: string }> = [
+      { path: "/dashboard", method: "GET", expectedPath: "/admin/api/dashboard", expectedMethod: "GET" },
       { path: "/comments?status=reported&limit=50&offset=0", method: "GET", expectedPath: "/admin/api/comments", expectedMethod: "GET" },
       { path: "/comments/3/hide", method: "POST", body: "{}", expectedPath: "/admin/api/comments/3/hide", expectedMethod: "POST", expectedBody: "{}" },
       { path: "/comments/3/unhide", method: "POST", body: "{}", expectedPath: "/admin/api/comments/3/unhide", expectedMethod: "POST", expectedBody: "{}" },
       { path: "/comments/3", method: "DELETE", body: "{}", expectedPath: "/admin/api/comments/3", expectedMethod: "DELETE", expectedBody: "{}" },
+      { path: "/reports?limit=50&offset=0", method: "GET", expectedPath: "/admin/api/reports", expectedMethod: "GET" },
+      { path: "/reports/11/resolve", method: "POST", body: "{\"resolution\":\"processed\"}", expectedPath: "/admin/api/reports/11/resolve", expectedMethod: "POST", expectedBody: "{\"resolution\":\"processed\"}" },
+      { path: "/users?q=alice&limit=50&offset=0", method: "GET", expectedPath: "/admin/api/users", expectedMethod: "GET" },
+      { path: "/users/12", method: "GET", expectedPath: "/admin/api/users/12", expectedMethod: "GET" },
+      { path: "/users/12/suspend", method: "POST", body: "{\"reason\":\"policy\",\"until\":1900000000}", expectedPath: "/admin/api/users/12/suspend", expectedMethod: "POST", expectedBody: "{\"reason\":\"policy\",\"until\":1900000000}" },
+      { path: "/users/12/unsuspend", method: "POST", body: "{}", expectedPath: "/admin/api/users/12/unsuspend", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/crawled-issues?q=climate&limit=50&offset=0", method: "GET", expectedPath: "/admin/api/crawled-issues", expectedMethod: "GET" },
+      { path: "/crawled-issues/21/hide", method: "POST", body: "{}", expectedPath: "/admin/api/crawled-issues/21/hide", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/crawled-issues/21/unhide", method: "POST", body: "{}", expectedPath: "/admin/api/crawled-issues/21/unhide", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/crawled-issues/21/pin", method: "POST", body: "{}", expectedPath: "/admin/api/crawled-issues/21/pin", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/crawled-issues/21/unpin", method: "POST", body: "{}", expectedPath: "/admin/api/crawled-issues/21/unpin", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/crawled-issues/21/regenerate-briefing", method: "POST", body: "{}", expectedPath: "/admin/api/crawled-issues/21/regenerate-briefing", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/notices", method: "GET", expectedPath: "/admin/api/notices", expectedMethod: "GET" },
+      { path: "/notices", method: "POST", body: "{\"title\":\"hello\"}", expectedPath: "/admin/api/notices", expectedMethod: "POST", expectedBody: "{\"title\":\"hello\"}" },
+      { path: "/notices/4", method: "PUT", body: "{\"title\":\"updated\"}", expectedPath: "/admin/api/notices/4", expectedMethod: "PUT", expectedBody: "{\"title\":\"updated\"}" },
+      { path: "/notices/4", method: "DELETE", body: "{}", expectedPath: "/admin/api/notices/4", expectedMethod: "DELETE", expectedBody: "{}" },
+      { path: "/audit-log?target_type=comment&action=comment.hide&limit=50&offset=0", method: "GET", expectedPath: "/admin/api/audit-log", expectedMethod: "GET" },
       { path: "/issues", method: "GET", expectedPath: "/admin/api/issues", expectedMethod: "GET" },
-      { path: "/issues", method: "POST", body: "{\"title\":\"new\"}", expectedPath: "/admin/api/issues", expectedMethod: "POST", expectedBody: "{\"title\":\"new\"}" },
+      { path: "/issues", method: "POST", body: "{\"title\":\"new\",\"status\":\"draft\"}", expectedPath: "/admin/api/issues", expectedMethod: "POST", expectedBody: "{\"title\":\"new\",\"status\":\"draft\"}" },
       { path: "/issues/8", method: "GET", expectedPath: "/admin/api/issues/8", expectedMethod: "GET" },
       { path: "/issues/8", method: "PUT", body: "{\"title\":\"edit\"}", expectedPath: "/admin/api/issues/8", expectedMethod: "PUT", expectedBody: "{\"title\":\"edit\"}" },
+      { path: "/issues/8/publish", method: "POST", body: "{}", expectedPath: "/admin/api/issues/8/publish", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/issues/8/unpublish", method: "POST", body: "{}", expectedPath: "/admin/api/issues/8/unpublish", expectedMethod: "POST", expectedBody: "{}" },
+      { path: "/issues/8", method: "DELETE", body: "{}", expectedPath: "/admin/api/issues/8", expectedMethod: "DELETE", expectedBody: "{}" },
     ];
 
     for (const call of calls) {
@@ -83,7 +104,7 @@ describe("admin authentication and proxy", () => {
       const forwarded = vi.mocked(binding.fetch).mock.calls.at(-1)?.[0] as Request;
       const url = new URL(forwarded.url);
       expect(url.pathname).toBe(call.expectedPath);
-      if (call.path.includes("?")) expect(url.search).toBe("?status=reported&limit=50&offset=0");
+      if (call.path.includes("?")) expect(url.search).toBe(`?${call.path.split("?")[1]}`);
       expect(forwarded.method).toBe(call.expectedMethod);
       expect(forwarded.headers.get("Authorization")).toBe("Bearer server-admin-token");
       expect(forwarded.headers.get("Cookie")).toBeNull();

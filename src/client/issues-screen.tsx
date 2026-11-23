@@ -89,13 +89,41 @@ export function IssuesScreen() {
     try {
       const method = selectedId === null ? "POST" : "PUT";
       const path = selectedId === null ? "/issues" : `/issues/${selectedId}`;
-      await adminRequest<{ item: TeamIssue }>(path, { method, body: JSON.stringify(form) });
+      await adminRequest<{ item: TeamIssue }>(path, {
+        method,
+        body: JSON.stringify(selectedId === null ? { ...form, status: "draft" } : form),
+      });
       startCreate();
       await loadIssues();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "이슈 저장에 실패했습니다.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function setPublication(issue: TeamIssue) {
+    const action = issue.status === "published" ? "unpublish" : "publish";
+    const label = action === "publish" ? "게시" : "내리기";
+    if (!window.confirm(`“${issue.title}” 팀 이슈를 ${label}하시겠습니까?`)) return;
+    setError("");
+    try {
+      await adminRequest(`/issues/${issue.id}/${action}`, { method: "POST", body: "{}" });
+      await loadIssues();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `이슈 ${label}에 실패했습니다.`);
+    }
+  }
+
+  async function remove(issue: TeamIssue) {
+    if (!window.confirm(`“${issue.title}” 팀 이슈와 연결된 출처를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.`)) return;
+    setError("");
+    try {
+      await adminRequest(`/issues/${issue.id}`, { method: "DELETE", body: "{}" });
+      if (selectedId === issue.id) startCreate();
+      await loadIssues();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "이슈 삭제에 실패했습니다.");
     }
   }
 
@@ -107,7 +135,10 @@ export function IssuesScreen() {
         <section className="issue-list-panel">
           <div className="section-heading"><h2>등록된 이슈</h2><button className="primary-button compact" onClick={startCreate}>새 이슈</button></div>
           {loading ? <p className="empty-state">목록을 불러오는 중…</p> : issues.length === 0 ? <p className="empty-state">등록된 이슈가 없습니다.</p> : (
-            <div className="issue-list">{issues.map(issue => <button className={`issue-list-item ${selectedId === issue.id ? "selected" : ""}`} key={issue.id} onClick={() => void startEdit(issue.id)}><span className="category-pill">{issue.category}</span><strong>{issue.title}</strong><span className="muted small">수정 {new Date(issue.updated_at * 1000).toLocaleDateString("ko-KR")}</span></button>)}</div>
+            <div className="issue-list">{issues.map(issue => <article className={`issue-list-item-wrap ${selectedId === issue.id ? "selected" : ""}`} key={issue.id}>
+              <button className="issue-list-item" onClick={() => void startEdit(issue.id)}><span className="issue-badges"><span className="category-pill">{issue.category}</span><span className={`badge ${issue.status === "published" ? "success-badge" : ""}`}>{issue.status === "published" ? "게시됨" : "초안"}</span></span><strong>{issue.title}</strong><span className="muted small">수정 {new Date(issue.updated_at * 1000).toLocaleDateString("ko-KR")}</span></button>
+              <div className="issue-list-actions"><button className="text-button" onClick={() => void setPublication(issue)}>{issue.status === "published" ? "게시 내리기" : "게시"}</button><button className="text-button danger-text" onClick={() => void remove(issue)}>삭제</button></div>
+            </article>)}</div>
           )}
         </section>
 
