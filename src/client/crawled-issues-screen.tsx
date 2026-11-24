@@ -4,7 +4,11 @@ import { adminRequest, type CrawledIssue } from "./admin-api";
 const PAGE_SIZE = 50;
 const dateTime = (seconds: number): string => new Date(seconds * 1000).toLocaleString("ko-KR");
 
-export function CrawledIssuesScreen() {
+interface CrawledIssuesScreenProps {
+  onGenerateQr: (issueId: number) => void;
+}
+
+export function CrawledIssuesScreen({ onGenerateQr }: CrawledIssuesScreenProps) {
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [offset, setOffset] = useState(0);
@@ -59,6 +63,7 @@ export function CrawledIssuesScreen() {
       {loading ? <p className="empty-state">이슈를 불러오는 중…</p> : issues.length === 0 ? <p className="empty-state">검색 결과가 없습니다.</p> : <div className="crawled-issue-list">{issues.map(issue => <article className="crawled-issue-card" key={issue.id}>
         <div className="section-heading"><div className="issue-heading"><div className="issue-badges"><span className="category-pill">{issue.category}</span><span className="badge">{issue.live ? "실시간" : "보관"}</span>{issue.hidden_at !== null && <span className="badge hidden-badge">숨김</span>}{issue.pinned_position !== null && <span className="badge pin-badge">홈 고정 #{issue.pinned_position}</span>}</div><h2>{issue.title}</h2><p className="muted small">#{issue.id} · 업데이트 {dateTime(issue.updated_at)}</p></div></div>
         <div className="issue-actions">
+          <button className="secondary-button qr-issue-action" onClick={() => onGenerateQr(issue.id)}>QR 코드</button>
           {issue.hidden_at === null ? <button className="secondary-button" onClick={() => void mutate(issue, "hide")}>숨기기</button> : <button className="secondary-button" onClick={() => void mutate(issue, "unhide")}>숨김 해제</button>}
           {issue.pinned_position === null ? <button className="secondary-button" onClick={() => void mutate(issue, "pin")}>홈 상단 고정</button> : <button className="secondary-button" onClick={() => void mutate(issue, "unpin")}>고정 해제</button>}
           <button className="secondary-button" onClick={() => void mutate(issue, "regenerate-briefing")}>브리핑 재생성 예약</button>

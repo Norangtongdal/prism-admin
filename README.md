@@ -39,6 +39,10 @@ Mutating API requests require `Content-Type: application/json`. The session cook
 
 These screens use the API contract on `prism-api` branch `feat/admin-extended`. They are not included in the deployed `develop` build yet: use requires deploying that API change and applying migration `0024_admin_extended.sql` before publishing this admin branch. Public app display of API notices is handled by the separate `prism-app` workstream.
 
+## Issue entry QR codes
+
+The QR 코드 생성 screen builds `https://wprism.bdev.io/?issue=<id>` entirely in the browser. It can be opened directly from each crawled-issue row or used as a standalone tool by entering a positive safe integer issue ID. The generated PNG can be downloaded with an issue-specific filename or its URL copied. QR generation uses the `qrcode` package; no third-party QR service receives issue IDs.
+
 ## Checks
 
 ```sh

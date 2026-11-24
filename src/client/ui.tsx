@@ -5,11 +5,12 @@ import { CommentsScreen } from "./comments-screen";
 import { DashboardScreen } from "./dashboard-screen";
 import { IssuesScreen } from "./issues-screen";
 import { NoticesScreen } from "./notices-screen";
+import { QrScreen } from "./qr-screen";
 import { ReportsScreen } from "./reports-screen";
 import { UsersScreen } from "./users-screen";
 
 type AuthState = "loading" | "logged-out" | "logged-in";
-type Screen = "dashboard" | "reports" | "users" | "crawled-issues" | "issues" | "notices" | "audit" | "comments";
+type Screen = "dashboard" | "reports" | "users" | "crawled-issues" | "issues" | "notices" | "audit" | "comments" | "qr";
 const SCREEN_TITLES: Record<Screen, string> = {
   dashboard: "대시보드",
   reports: "신고 처리",
@@ -19,6 +20,7 @@ const SCREEN_TITLES: Record<Screen, string> = {
   notices: "공지사항",
   audit: "관리 작업 기록",
   comments: "댓글 관리",
+  qr: "QR 코드 생성",
 };
 
 async function readSession(): Promise<boolean> {
@@ -31,6 +33,7 @@ async function readSession(): Promise<boolean> {
 export function AdminApp() {
   const [auth, setAuth] = useState<AuthState>("loading");
   const [screen, setScreen] = useState<Screen>("dashboard");
+  const [qrIssueId, setQrIssueId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -91,6 +94,7 @@ export function AdminApp() {
           <button className={`nav-item ${screen === "reports" ? "active" : ""}`} onClick={() => setScreen("reports")}><span aria-hidden="true">⚑</span>신고 처리</button>
           <button className={`nav-item ${screen === "users" ? "active" : ""}`} onClick={() => setScreen("users")}><span aria-hidden="true">♙</span>사용자 관리</button>
           <button className={`nav-item ${screen === "crawled-issues" ? "active" : ""}`} onClick={() => setScreen("crawled-issues")}><span aria-hidden="true">⌕</span>수집 이슈</button>
+          <button className={`nav-item ${screen === "qr" ? "active" : ""}`} onClick={() => { setQrIssueId(null); setScreen("qr"); }}><span aria-hidden="true">▦</span>QR 코드 생성</button>
           <button className={`nav-item ${screen === "issues" ? "active" : ""}`} onClick={() => setScreen("issues")}><span aria-hidden="true">＋</span>팀 이슈</button>
           <button className={`nav-item ${screen === "notices" ? "active" : ""}`} onClick={() => setScreen("notices")}><span aria-hidden="true">▣</span>공지사항</button>
           <button className={`nav-item ${screen === "audit" ? "active" : ""}`} onClick={() => setScreen("audit")}><span aria-hidden="true">≡</span>관리 작업 기록</button>
@@ -103,7 +107,8 @@ export function AdminApp() {
         {screen === "dashboard" && <DashboardScreen />}
         {screen === "reports" && <ReportsScreen />}
         {screen === "users" && <UsersScreen />}
-        {screen === "crawled-issues" && <CrawledIssuesScreen />}
+        {screen === "crawled-issues" && <CrawledIssuesScreen onGenerateQr={(issueId) => { setQrIssueId(issueId); setScreen("qr"); }} />}
+        {screen === "qr" && <QrScreen initialIssueId={qrIssueId} />}
         {screen === "issues" && <IssuesScreen />}
         {screen === "notices" && <NoticesScreen />}
         {screen === "audit" && <AuditScreen />}
