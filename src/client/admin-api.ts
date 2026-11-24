@@ -1,5 +1,14 @@
-export const CATEGORIES = ["정치", "사회", "경제", "국제", "환경", "과학·기술", "교육", "문화"] as const;
-export type Category = typeof CATEGORIES[number];
+export const CATEGORIES = [
+  "정치",
+  "사회",
+  "경제",
+  "국제",
+  "환경",
+  "과학·기술",
+  "교육",
+  "문화",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
 
 export interface AdminComment {
   id: number;
@@ -43,11 +52,28 @@ export interface TeamIssue extends TeamIssueInput {
 }
 
 export interface AdminDashboard {
-  day: { date: string; time_zone: string; signups: number; comments: number; reports: number };
+  day: {
+    date: string;
+    time_zone: string;
+    signups: number;
+    comments: number;
+    reports: number;
+  };
   open_reports: number;
-  issues: { live: number; archived: number; team_published: number; team_draft: number; hidden: number };
+  issues: {
+    live: number;
+    archived: number;
+    team_published: number;
+    team_draft: number;
+    hidden: number;
+  };
   ai_spend: { month: string; spent_micros: number };
-  last_scheduled_run: null | { started_at: number; finished_at: number; status: string; summary: unknown };
+  last_scheduled_run: null | {
+    started_at: number;
+    finished_at: number;
+    status: string;
+    summary: unknown;
+  };
 }
 
 export interface AdminReport {
@@ -127,9 +153,13 @@ export interface AdminAuditEntry {
   created_at: number;
 }
 
-export async function adminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function adminRequest<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.method && init.method !== "GET") headers.set("Content-Type", "application/json");
+  if (init.method && init.method !== "GET")
+    headers.set("Content-Type", "application/json");
   const response = await fetch(`/api/admin${path}`, {
     credentials: "same-origin",
     ...init,
@@ -139,10 +169,18 @@ export async function adminRequest<T>(path: string, init: RequestInit = {}): Pro
     let message = `요청에 실패했습니다 (${response.status}).`;
     try {
       const payload: unknown = await response.json();
-      if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") {
-        message = payload.error === "invalid_input" ? "입력한 내용을 확인해 주세요."
-          : payload.error === "pin_limit" ? "고정할 수 있는 항목은 최대 3개입니다."
-            : payload.error;
+      if (
+        payload &&
+        typeof payload === "object" &&
+        "error" in payload &&
+        typeof payload.error === "string"
+      ) {
+        message =
+          payload.error === "invalid_input"
+            ? "입력한 내용을 확인해 주세요."
+            : payload.error === "pin_limit"
+              ? "고정할 수 있는 항목은 최대 3개입니다."
+              : payload.error;
       }
     } catch {
       // Keep the status-based message when the API response is not JSON.
@@ -153,12 +191,17 @@ export async function adminRequest<T>(path: string, init: RequestInit = {}): Pro
 }
 
 const codePointLength = (value: string): number => Array.from(value).length;
-const nonEmptyWithin = (value: string, maximum: number): boolean => value.trim().length > 0 && codePointLength(value) <= maximum;
+const nonEmptyWithin = (value: string, maximum: number): boolean =>
+  value.trim().length > 0 && codePointLength(value) <= maximum;
 const validHttpUrl = (value: string, maximum = 2048): boolean => {
   if (!value || value.length > maximum) return false;
   try {
     const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+    return (
+      ["http:", "https:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+    );
   } catch {
     return false;
   }
@@ -166,39 +209,78 @@ const validHttpUrl = (value: string, maximum = 2048): boolean => {
 
 export function validateTeamIssue(input: TeamIssueInput): string[] {
   const errors: string[] = [];
-  if (!CATEGORIES.includes(input.category)) errors.push("카테고리를 선택해 주세요.");
-  if (!nonEmptyWithin(input.title, 160)) errors.push("제목은 1~160자여야 합니다.");
-  if (!nonEmptyWithin(input.summary, 1000)) errors.push("요약은 1~1,000자여야 합니다.");
-  if (!nonEmptyWithin(input.body, 32000)) errors.push("본문은 1~32,000자여야 합니다.");
-  if ((input.image_url === null) !== (input.image_attribution === null)) errors.push("이미지 URL과 출처 표기는 함께 입력하거나 모두 비워 주세요.");
-  if (input.image_url !== null && !validHttpUrl(input.image_url)) errors.push("이미지 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).");
-  if (input.image_attribution !== null && !nonEmptyWithin(input.image_attribution, 240)) errors.push("이미지 출처 표기는 1~240자여야 합니다.");
-  for (const [label, chips] of [["중요한 점", input.thought_chips.important], ["반대 측 우려", input.thought_chips.opposing_concerns]] as const) {
-    if (chips.length > 8 || chips.some(chip => !nonEmptyWithin(chip, 120))) errors.push(`${label}은 각각 최대 8개, 항목당 1~120자여야 합니다.`);
+  if (!CATEGORIES.includes(input.category))
+    errors.push("카테고리를 선택해 주세요.");
+  if (!nonEmptyWithin(input.title, 160))
+    errors.push("제목은 1~160자여야 합니다.");
+  if (!nonEmptyWithin(input.summary, 1000))
+    errors.push("요약은 1~1,000자여야 합니다.");
+  if (!nonEmptyWithin(input.body, 32000))
+    errors.push("본문은 1~32,000자여야 합니다.");
+  if ((input.image_url === null) !== (input.image_attribution === null))
+    errors.push("이미지 URL과 출처 표기는 함께 입력하거나 모두 비워 주세요.");
+  if (input.image_url !== null && !validHttpUrl(input.image_url))
+    errors.push(
+      "이미지 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).",
+    );
+  if (
+    input.image_attribution !== null &&
+    !nonEmptyWithin(input.image_attribution, 240)
+  )
+    errors.push("이미지 출처 표기는 1~240자여야 합니다.");
+  for (const [label, chips] of [
+    ["중요한 점", input.thought_chips.important],
+    ["반대 측 우려", input.thought_chips.opposing_concerns],
+  ] as const) {
+    if (chips.length > 8 || chips.some((chip) => !nonEmptyWithin(chip, 120)))
+      errors.push(`${label}은 각각 최대 8개, 항목당 1~120자여야 합니다.`);
   }
-  if (input.sources.length < 1 || input.sources.length > 8) errors.push("출처는 1~8개 입력해 주세요.");
-  if (new Set(input.sources.map(source => source.url)).size !== input.sources.length) errors.push("중복된 출처 URL이 있습니다.");
+  if (input.sources.length < 1 || input.sources.length > 8)
+    errors.push("출처는 1~8개 입력해 주세요.");
+  if (
+    new Set(input.sources.map((source) => source.url)).size !==
+    input.sources.length
+  )
+    errors.push("중복된 출처 URL이 있습니다.");
   input.sources.forEach((source, index) => {
     const number = index + 1;
-    if (!nonEmptyWithin(source.provider, 80)) errors.push(`${number}번 출처 제공자는 1~80자여야 합니다.`);
-    if (!nonEmptyWithin(source.title, 300)) errors.push(`${number}번 출처 제목은 1~300자여야 합니다.`);
-    if (source.published_at.length > 64 || !Number.isFinite(Date.parse(source.published_at))) errors.push(`${number}번 출처 발행 시각을 확인해 주세요.`);
-    if (!validHttpUrl(source.url)) errors.push(`${number}번 출처 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).`);
-    if (!nonEmptyWithin(source.attribution, 240)) errors.push(`${number}번 출처 표기는 1~240자여야 합니다.`);
+    if (!nonEmptyWithin(source.provider, 80))
+      errors.push(`${number}번 출처 제공자는 1~80자여야 합니다.`);
+    if (!nonEmptyWithin(source.title, 300))
+      errors.push(`${number}번 출처 제목은 1~300자여야 합니다.`);
+    if (
+      source.published_at.length > 64 ||
+      !Number.isFinite(Date.parse(source.published_at))
+    )
+      errors.push(`${number}번 출처 발행 시각을 확인해 주세요.`);
+    if (!validHttpUrl(source.url))
+      errors.push(
+        `${number}번 출처 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).`,
+      );
+    if (!nonEmptyWithin(source.attribution, 240))
+      errors.push(`${number}번 출처 표기는 1~240자여야 합니다.`);
   });
   return errors;
 }
 
 export function validateNoticeInput(input: AdminNoticeInput): string[] {
   const errors: string[] = [];
-  if (!input.title.trim() || codePointLength(input.title.trim()) > 120) errors.push("공지 제목은 1~120자여야 합니다.");
-  if (!input.body.trim() || codePointLength(input.body.trim()) > 10000) errors.push("공지 내용은 1~10,000자여야 합니다.");
+  if (!input.title.trim() || codePointLength(input.title.trim()) > 120)
+    errors.push("공지 제목은 1~120자여야 합니다.");
+  if (!input.body.trim() || codePointLength(input.body.trim()) > 10000)
+    errors.push("공지 내용은 1~10,000자여야 합니다.");
   return errors;
 }
 
-export function validateSuspension(reason: string, until: number | null, now = Math.floor(Date.now() / 1000)): string[] {
+export function validateSuspension(
+  reason: string,
+  until: number | null,
+  now = Math.floor(Date.now() / 1000),
+): string[] {
   const errors: string[] = [];
-  if (codePointLength(reason) > 240) errors.push("정지 사유는 최대 240자까지 입력할 수 있습니다.");
-  if (until !== null && (!Number.isSafeInteger(until) || until <= now)) errors.push("정지 종료 시각은 현재보다 뒤여야 합니다.");
+  if (codePointLength(reason) > 240)
+    errors.push("정지 사유는 최대 240자까지 입력할 수 있습니다.");
+  if (until !== null && (!Number.isSafeInteger(until) || until <= now))
+    errors.push("정지 종료 시각은 현재보다 뒤여야 합니다.");
   return errors;
 }
