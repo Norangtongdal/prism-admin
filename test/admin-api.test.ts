@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseThoughtFlowText } from "../src/client/thought-flow";
+import flowExample from "../src/client/thought-flow-example.json";
 import { adminRequest, validateNoticeInput, validateSuspension, validateTeamIssue, type AdminNoticeInput, type TeamIssueInput } from "../src/client/admin-api";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -12,6 +14,7 @@ function validIssue(): TeamIssueInput {
     image_url: "https://images.example.org/image.jpg",
     image_attribution: "기관 제공",
     thought_chips: { important: ["중요한 점"], opposing_concerns: ["우려 사항"] },
+    thought_flow: null,
     sources: [{
       provider: "기관 자료",
       title: "자료 제목",
@@ -58,5 +61,16 @@ describe("extended admin form validation", () => {
   it("turns a pin-limit conflict into an actionable Korean message", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "pin_limit" }), { status: 409 })));
     await expect(adminRequest("/notices", { method: "POST", body: "{}" })).rejects.toThrow("고정할 수 있는 항목은 최대 3개입니다.");
+  });
+});
+
+describe("authored thought flow editor", () => {
+  it("accepts the example, treats empty text as no flow, and names missing branches", () => {
+    expect(parseThoughtFlowText(JSON.stringify(flowExample))).toMatchObject({ errors: [] });
+    expect(parseThoughtFlowText("  ")).toEqual({ flow: null, errors: [] });
+    expect(parseThoughtFlowText("{").errors).toEqual(["질문 흐름 JSON 형식이 올바르지 않습니다."]);
+    const broken = structuredClone(flowExample) as Record<string, any>;
+    delete broken.step2["아직 잘 모르겠어요"];
+    expect(parseThoughtFlowText(JSON.stringify(broken)).errors).toContain("2단계 「아직 잘 모르겠어요」: 흐름이 없습니다.");
   });
 });

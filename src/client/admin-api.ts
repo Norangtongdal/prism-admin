@@ -1,3 +1,4 @@
+import type { AuthoredThoughtFlow } from "./thought-flow";
 export const CATEGORIES = [
   "정치",
   "사회",
@@ -42,6 +43,8 @@ export interface TeamIssueInput {
   image_url: string | null;
   image_attribution: string | null;
   thought_chips: { important: string[]; opposing_concerns: string[] };
+  /** Authored 내 생각 정리 flow; null lets the API generate steps with AI. */
+  thought_flow: AuthoredThoughtFlow | null;
   sources: TeamSource[];
 }
 

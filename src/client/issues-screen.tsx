@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ACTIVE_CATEGORIES, adminRequest, validateTeamIssue, type TeamIssue, type TeamIssueInput, type TeamSource } from "./admin-api";
+import { parseThoughtFlowText, STEP1_UNSURE } from "./thought-flow";
+import flowExample from "./thought-flow-example.json";
 
 const emptySource = (): TeamSource => ({ provider: "", title: "", published_at: "", url: "", attribution: "" });
 const dateTimeInputValue = (value: string): string => {
@@ -10,14 +12,15 @@ const dateTimeInputValue = (value: string): string => {
 };
 const emptyIssue = (): TeamIssueInput => ({
   category: ACTIVE_CATEGORIES[0], title: "", summary: "", body: "", image_url: null, image_attribution: null,
-  thought_chips: { important: [], opposing_concerns: [] }, sources: [emptySource()],
+  thought_chips: { important: [], opposing_concerns: [] }, thought_flow: null, sources: [emptySource()],
 });
+const flowText = (issue: TeamIssueInput): string => issue.thought_flow ? JSON.stringify(issue.thought_flow, null, 2) : "";
 
 function asInput(issue: TeamIssue): TeamIssueInput {
   return {
     category: issue.category, title: issue.title, summary: issue.summary, body: issue.body,
     image_url: issue.image_url, image_attribution: issue.image_attribution,
-    thought_chips: issue.thought_chips, sources: issue.sources.map(({ article_id: _articleId, ...source }) => source),
+    thought_chips: issue.thought_chips, thought_flow: issue.thought_flow ?? null, sources: issue.sources.map(({ article_id: _articleId, ...source }) => source),
   };
 }
 
@@ -29,6 +32,8 @@ export function IssuesScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [flowDraft, setFlowDraft] = useState("");
+  const flowPreview = parseThoughtFlowText(flowDraft);
 
   const loadIssues = useCallback(async () => {
     setLoading(true);
@@ -48,6 +53,7 @@ export function IssuesScreen() {
   function startCreate() {
     setSelectedId(null);
     setForm(emptyIssue());
+    setFlowDraft("");
     setValidationErrors([]);
     setError("");
   }
@@ -58,6 +64,7 @@ export function IssuesScreen() {
       const result = await adminRequest<{ item: TeamIssue }>(`/issues/${id}`);
       setSelectedId(id);
       setForm(asInput(result.item));
+      setFlowDraft(flowText(asInput(result.item)));
       setValidationErrors([]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "이슈를 불러오지 못했습니다.");
@@ -81,17 +88,19 @@ export function IssuesScreen() {
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validateTeamIssue(form);
+    const flow = parseThoughtFlowText(flowDraft);
+    const errors = [...validateTeamIssue(form), ...flow.errors];
     setValidationErrors(errors);
     setError("");
     if (errors.length > 0) return;
+    const payload = { ...form, thought_flow: flow.flow };
     setSaving(true);
     try {
       const method = selectedId === null ? "POST" : "PUT";
       const path = selectedId === null ? "/issues" : `/issues/${selectedId}`;
       await adminRequest<{ item: TeamIssue }>(path, {
         method,
-        body: JSON.stringify(selectedId === null ? { ...form, status: "draft" } : form),
+        body: JSON.stringify(selectedId === null ? { ...payload, status: "draft" } : payload),
       });
       startCreate();
       await loadIssues();
@@ -157,6 +166,17 @@ export function IssuesScreen() {
               <div className="subsection-heading"><strong>{keyIndex === 0 ? "중요한 점" : "반대 측 우려"}</strong><button type="button" className="text-button" disabled={form.thought_chips[key].length >= 8} onClick={() => update("thought_chips", { ...form.thought_chips, [key]: [...form.thought_chips[key], ""] })}>＋ 항목 추가</button></div>
               {form.thought_chips[key].map((chip, index) => <div className="input-row" key={`${key}-${index}`}><input value={chip} maxLength={120} aria-label={`${keyIndex === 0 ? "중요한 점" : "반대 측 우려"} ${index + 1}`} onChange={event => updateChipList(key, index, event.target.value)} /><button type="button" className="remove-button" aria-label="항목 삭제" onClick={() => update("thought_chips", { ...form.thought_chips, [key]: form.thought_chips[key].filter((_, itemIndex) => itemIndex !== index) })}>×</button></div>)}
             </div>)}
+          </fieldset>
+          <fieldset><legend>생각 정리 질문 흐름 (선택)</legend>
+            <p className="muted small">입력하면 앱의 내 생각 정리가 AI 대신 이 흐름을 그대로 씁니다. 비워 두면 AI가 질문을 만듭니다. 1단계 선택지 4개마다, 그리고 「{STEP1_UNSURE}」마다 2단계(질문·키워드 3개·생각할 단서 3개)를 쓰고, 2단계의 키워드·단서·「아직 모르겠어요」마다 3단계(질문·키워드 3개)를 씁니다. 「아직 모르겠어요」와 「직접 입력」 칩은 앱이 붙입니다.</p>
+            <div className="input-row">
+              <button type="button" className="secondary-button" onClick={() => setFlowDraft(JSON.stringify(flowExample, null, 2))}>예시 불러오기 (AI 부정행위 이슈)</button>
+              <button type="button" className="text-button danger-text" disabled={!flowDraft} onClick={() => setFlowDraft("")}>비우기</button>
+            </div>
+            <label>질문 흐름 JSON<textarea className="code-textarea" rows={14} spellCheck={false} value={flowDraft} onChange={event => setFlowDraft(event.target.value)} placeholder="비워 두면 AI가 질문을 만듭니다." /></label>
+            {flowDraft.trim() && (flowPreview.errors.length
+              ? <ul className="validation-list">{flowPreview.errors.slice(0, 6).map((message, index) => <li key={`${index}-${message}`}>{message}</li>)}{flowPreview.errors.length > 6 && <li>외 {flowPreview.errors.length - 6}건</li>}</ul>
+              : flowPreview.flow && <p className="muted small">✓ 1단계: {flowPreview.flow.question} · 선택지 {flowPreview.flow.issues.join(" / ")}</p>)}
           </fieldset>
           <fieldset><legend>출처 (1~8개)</legend>
             {form.sources.map((source, index) => <div className="source-editor" key={index}>
