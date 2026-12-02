@@ -73,4 +73,18 @@ describe("authored thought flow editor", () => {
     delete broken.step2["아직 잘 모르겠어요"];
     expect(parseThoughtFlowText(JSON.stringify(broken)).errors).toContain("2단계 「아직 잘 모르겠어요」: 흐름이 없습니다.");
   });
+
+  it("rejects the extra keys the API rejects", () => {
+    const branch = (flowExample as { issues: string[] }).issues[0];
+    const extraStep2 = structuredClone(flowExample) as Record<string, any>;
+    extraStep2.step2[branch].memo = "메모";
+    expect(parseThoughtFlowText(JSON.stringify(extraStep2)).errors).toContain(`2단계 「${branch}」: 항목은 question, keywords, clues, next 네 가지만 쓸 수 있습니다.`);
+    const extraStep3 = structuredClone(flowExample) as Record<string, any>;
+    const firstKeyword = extraStep3.step2[branch].keywords[0];
+    extraStep3.step2[branch].next[firstKeyword].memo = "메모";
+    expect(parseThoughtFlowText(JSON.stringify(extraStep3)).errors).toContain(`3단계 「${branch} → ${firstKeyword}」: 항목은 question, keywords 두 가지만 쓸 수 있습니다.`);
+    const strayNext = structuredClone(flowExample) as Record<string, any>;
+    strayNext.step2[branch].next["지운 단서"] = { question: "남은 질문인가요?", keywords: ["가", "나", "다"] };
+    expect(parseThoughtFlowText(JSON.stringify(strayNext)).errors).toContain(`2단계 「${branch}」: next에 키워드·단서가 아닌 항목이 있습니다: 지운 단서`);
+  });
 });

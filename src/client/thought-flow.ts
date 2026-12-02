@@ -53,14 +53,19 @@ export function validateThoughtFlow(value: unknown): string[] {
     const s2 = step2[branch];
     const where = `2단계 「${branch}」`;
     if (!isObject(s2)) { errors.push(`${where}: 흐름이 없습니다.`); continue; }
+    if (Object.keys(s2).sort().join(",") !== "clues,keywords,next,question") errors.push(`${where}: 항목은 question, keywords, clues, next 네 가지만 쓸 수 있습니다.`);
     checkQuestion(s2.question, where, errors);
     const keywords = checkTriple(s2.keywords, 32, `${where} 키워드`, errors);
     const clues = checkTriple(s2.clues, 64, `${where} 생각할 단서`, errors);
     if (!isObject(s2.next)) { errors.push(`${where}: next(3단계)가 없습니다.`); continue; }
-    for (const key of [...keywords, ...clues, UNSURE]) {
+    const allowedNext = [...keywords, ...clues, UNSURE];
+    const strayNext = Object.keys(s2.next).filter(key => !allowedNext.includes(key.trim()));
+    if (strayNext.length) errors.push(`${where}: next에 키워드·단서가 아닌 항목이 있습니다: ${strayNext.join(", ")}`);
+    for (const key of allowedNext) {
       const s3 = s2.next[key];
       const at = `3단계 「${branch} → ${key}」`;
       if (!isObject(s3)) { errors.push(`${at}: 흐름이 없습니다.`); continue; }
+      if (Object.keys(s3).sort().join(",") !== "keywords,question") errors.push(`${at}: 항목은 question, keywords 두 가지만 쓸 수 있습니다.`);
       checkQuestion(s3.question, at, errors);
       checkTriple(s3.keywords, 32, `${at} 키워드`, errors);
     }
