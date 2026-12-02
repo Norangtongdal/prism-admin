@@ -33,6 +33,10 @@ The Service Binding routes are `GET /admin/api/comments?status=recent|reported&l
 
 Mutating API requests require `Content-Type: application/json`. The session cookie is HttpOnly, Secure, SameSite=Strict, scoped to `/`, and expires after 12 hours. API responses are no-store; CSP and other browser security headers are set for Worker and static asset responses.
 
+## Authored thought flow (DEC-261202-feedback-round)
+
+The team issue editor has an optional 생각 정리 질문 흐름 section. It takes JSON in the API's `thought_flow` shape. 예시 불러오기 loads the booth AI 부정행위 flow, and the client validates the JSON before saving. While it is set, the app's 내 생각 정리 serves this flow instead of AI-generated steps. Leaving it empty keeps AI generation. New team issues offer only the active categories: 사회, 과학·기술, 교육.
+
 ## Extended admin screens (local feature branch)
 
 `feat/admin-extended` adds the 대시보드, 신고 처리, 사용자 관리, 수집 이슈, 팀 이슈 게시, 공지사항, and 관리 작업 기록 screens. The dashboard is the default landing screen. User suspension reasons and optional expiry timestamps are sent as Unix seconds; the audit actor remains `ADMIN`. Team issues are created as drafts. Notice pin-limit conflicts are shown as a Korean maximum-three message.
