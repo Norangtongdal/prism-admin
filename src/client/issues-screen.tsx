@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { adminRequest, CATEGORIES, validateTeamIssue, type TeamIssue, type TeamIssueInput, type TeamSource } from "./admin-api";
+import { ACTIVE_CATEGORIES, adminRequest, validateTeamIssue, type TeamIssue, type TeamIssueInput, type TeamSource } from "./admin-api";
 
 const emptySource = (): TeamSource => ({ provider: "", title: "", published_at: "", url: "", attribution: "" });
 const dateTimeInputValue = (value: string): string => {
@@ -9,7 +9,7 @@ const dateTimeInputValue = (value: string): string => {
   return local.toISOString().slice(0, 16);
 };
 const emptyIssue = (): TeamIssueInput => ({
-  category: CATEGORIES[0], title: "", summary: "", body: "", image_url: null, image_attribution: null,
+  category: ACTIVE_CATEGORIES[0], title: "", summary: "", body: "", image_url: null, image_attribution: null,
   thought_chips: { important: [], opposing_concerns: [] }, sources: [emptySource()],
 });
 
@@ -144,7 +144,7 @@ export function IssuesScreen() {
 
         <form className="issue-form" onSubmit={event => void save(event)}>
           <div className="section-heading"><div><h2>{selectedId === null ? "이슈 작성" : `이슈 수정 · #${selectedId}`}</h2><p className="muted small">전체 항목을 제출해 내용을 저장합니다.</p></div>{selectedId !== null && <button type="button" className="secondary-button" onClick={startCreate}>새로 작성</button>}</div>
-          <label>카테고리<select value={form.category} onChange={event => update("category", event.target.value as TeamIssueInput["category"])}>{CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+          <label>카테고리<select value={form.category} onChange={event => update("category", event.target.value as TeamIssueInput["category"])}>{[...ACTIVE_CATEGORIES, ...((ACTIVE_CATEGORIES as readonly string[]).includes(form.category) ? [] : [form.category])].map(category => <option key={category} value={category}>{category}</option>)}</select></label>
           <label>제목 <span className="field-limit">최대 160자</span><input value={form.title} maxLength={160} onChange={event => update("title", event.target.value)} required /></label>
           <label>요약 <span className="field-limit">최대 1,000자</span><textarea rows={3} value={form.summary} maxLength={1000} onChange={event => update("summary", event.target.value)} required /></label>
           <label>본문 <span className="field-limit">최대 32,000자</span><textarea rows={7} value={form.body} maxLength={32000} onChange={event => update("body", event.target.value)} required /></label>

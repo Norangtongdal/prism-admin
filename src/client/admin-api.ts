@@ -9,6 +9,8 @@ export const CATEGORIES = [
   "문화",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
+/** Categories offered for new team issues (DEC-261202-active-categories). */
+export const ACTIVE_CATEGORIES = ["사회", "과학·기술", "교육"] as const satisfies readonly Category[];
 
 export interface AdminComment {
   id: number;
