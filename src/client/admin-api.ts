@@ -45,6 +45,8 @@ export interface TeamIssueInput {
   thought_chips: { important: string[]; opposing_concerns: string[] };
   /** Authored 내 생각 정리 flow; null lets the API generate steps with AI. */
   thought_flow: AuthoredThoughtFlow | null;
+  /** Null removes the registered video; omitted responses are from older APIs. */
+  related_video?: { video_url: string; thumbnail_url: string | null } | null;
   sources: TeamSource[];
 }
 
@@ -54,6 +56,23 @@ export interface TeamIssue extends TeamIssueInput {
   updated_at: number;
   status: "draft" | "published";
   sources: Array<TeamSource & { article_id: number }>;
+}
+
+export function teamIssueToInput(issue: TeamIssue): TeamIssueInput {
+  return {
+    category: issue.category, title: issue.title, summary: issue.summary, body: issue.body,
+    image_url: issue.image_url, image_attribution: issue.image_attribution,
+    thought_chips: issue.thought_chips, thought_flow: issue.thought_flow ?? null,
+    related_video: issue.related_video ?? null,
+    sources: issue.sources.map(({ article_id: _articleId, ...source }) => source),
+  };
+}
+
+export function saveTeamIssue(id: number | null, input: TeamIssueInput): Promise<{ item: TeamIssue }> {
+  return adminRequest(id === null ? "/issues" : `/issues/${id}`, {
+    method: id === null ? "POST" : "PUT",
+    body: JSON.stringify(id === null ? { ...input, status: "draft" } : input),
+  });
 }
 
 export interface AdminDashboard {
@@ -212,6 +231,27 @@ const validHttpUrl = (value: string, maximum = 2048): boolean => {
   }
 };
 
+const VIDEO_THUMBNAIL_HOSTS = ["img1.daumcdn.net", "t1.daumcdn.net"];
+
+function canonicalHttpsUrl(value: string): URL | null {
+  if (!validHttpUrl(value)) return null;
+  const url = new URL(value);
+  return url.protocol === "https:" && url.href.length <= 2048 ? url : null;
+}
+
+function validVideoUrl(value: string): boolean {
+  const url = canonicalHttpsUrl(value);
+  // Match safe_source in the app on the canonical href stored by the API.
+  return !!url && url.port !== "0" && url.hostname.includes(".")
+    && url.hostname.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(label))
+    && !/[\p{White_Space}\p{Cc}"'<>\\]/u.test(url.href);
+}
+
+function validVideoThumbnailUrl(value: string): boolean {
+  const url = canonicalHttpsUrl(value);
+  return !!url && !url.port && VIDEO_THUMBNAIL_HOSTS.includes(url.hostname);
+}
+
 export function validateTeamIssue(input: TeamIssueInput): string[] {
   const errors: string[] = [];
   if (!CATEGORIES.includes(input.category))
@@ -233,6 +273,13 @@ export function validateTeamIssue(input: TeamIssueInput): string[] {
     !nonEmptyWithin(input.image_attribution, 240)
   )
     errors.push("이미지 출처 표기는 1~240자여야 합니다.");
+  if (input.related_video) {
+    const { video_url, thumbnail_url } = input.related_video;
+    if (!validVideoUrl(video_url))
+      errors.push("영상 URL은 사용자 정보가 없는 HTTPS 주소여야 합니다 (최대 2,048자).");
+    if (thumbnail_url !== null && !validVideoThumbnailUrl(thumbnail_url))
+      errors.push(`영상 썸네일에는 ${VIDEO_THUMBNAIL_HOSTS.join(" 또는 ")}의 HTTPS 주소만 쓸 수 있습니다.`);
+  }
   for (const [label, chips] of [
     ["중요한 점", input.thought_chips.important],
     ["반대 측 우려", input.thought_chips.opposing_concerns],

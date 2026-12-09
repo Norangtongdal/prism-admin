@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ACTIVE_CATEGORIES, adminRequest, validateTeamIssue, type TeamIssue, type TeamIssueInput, type TeamSource } from "./admin-api";
+import { ACTIVE_CATEGORIES, adminRequest, saveTeamIssue, teamIssueToInput, validateTeamIssue, type TeamIssue, type TeamIssueInput, type TeamSource } from "./admin-api";
 import { parseThoughtFlowText, STEP1_UNSURE } from "./thought-flow";
 import flowExample from "./thought-flow-example.json";
 
@@ -12,17 +12,9 @@ const dateTimeInputValue = (value: string): string => {
 };
 const emptyIssue = (): TeamIssueInput => ({
   category: ACTIVE_CATEGORIES[0], title: "", summary: "", body: "", image_url: null, image_attribution: null,
-  thought_chips: { important: [], opposing_concerns: [] }, thought_flow: null, sources: [emptySource()],
+  thought_chips: { important: [], opposing_concerns: [] }, thought_flow: null, related_video: null, sources: [emptySource()],
 });
 const flowText = (issue: TeamIssueInput): string => issue.thought_flow ? JSON.stringify(issue.thought_flow, null, 2) : "";
-
-function asInput(issue: TeamIssue): TeamIssueInput {
-  return {
-    category: issue.category, title: issue.title, summary: issue.summary, body: issue.body,
-    image_url: issue.image_url, image_attribution: issue.image_attribution,
-    thought_chips: issue.thought_chips, thought_flow: issue.thought_flow ?? null, sources: issue.sources.map(({ article_id: _articleId, ...source }) => source),
-  };
-}
 
 export function IssuesScreen() {
   const [issues, setIssues] = useState<TeamIssue[]>([]);
@@ -62,9 +54,10 @@ export function IssuesScreen() {
     setError("");
     try {
       const result = await adminRequest<{ item: TeamIssue }>(`/issues/${id}`);
+      const input = teamIssueToInput(result.item);
       setSelectedId(id);
-      setForm(asInput(result.item));
-      setFlowDraft(flowText(asInput(result.item)));
+      setForm(input);
+      setFlowDraft(flowText(input));
       setValidationErrors([]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "이슈를 불러오지 못했습니다.");
@@ -96,12 +89,7 @@ export function IssuesScreen() {
     const payload = { ...form, thought_flow: flow.flow };
     setSaving(true);
     try {
-      const method = selectedId === null ? "POST" : "PUT";
-      const path = selectedId === null ? "/issues" : `/issues/${selectedId}`;
-      await adminRequest<{ item: TeamIssue }>(path, {
-        method,
-        body: JSON.stringify(selectedId === null ? { ...payload, status: "draft" } : payload),
-      });
+      await saveTeamIssue(selectedId, payload);
       startCreate();
       await loadIssues();
     } catch (cause) {
@@ -160,6 +148,16 @@ export function IssuesScreen() {
           <fieldset><legend>이미지 (선택)</legend>
             <label>이미지 URL<input type="url" value={form.image_url ?? ""} onChange={event => update("image_url", event.target.value || null)} placeholder="https://…" /></label>
             <label>이미지 출처 표기 <span className="field-limit">최대 240자 · 앱에는 표시되지 않음</span><input value={form.image_attribution ?? ""} maxLength={240} onChange={event => update("image_attribution", event.target.value || null)} /></label>
+          </fieldset>
+          <fieldset><legend>관련 영상 (선택)</legend>
+            <p className="muted small">게시된 이슈의 브리핑에 HTTPS 영상 링크를 표시합니다. 썸네일은 img1.daumcdn.net 또는 t1.daumcdn.net의 HTTPS 주소만 쓸 수 있습니다. 영상 링크를 지우고 저장하면 영상이 사라집니다.</p>
+            <label>영상 페이지 URL<input type="url" maxLength={2048} value={form.related_video?.video_url ?? ""} onChange={event => {
+              const videoUrl = event.target.value.trim();
+              update("related_video", videoUrl ? { video_url: videoUrl, thumbnail_url: form.related_video?.thumbnail_url ?? null } : null);
+            }} placeholder="https://…" /></label>
+            <label>영상 썸네일 URL (선택)<input type="url" maxLength={2048} disabled={!form.related_video} value={form.related_video?.thumbnail_url ?? ""} onChange={event => {
+              if (form.related_video) update("related_video", { ...form.related_video, thumbnail_url: event.target.value.trim() || null });
+            }} placeholder="https://…" /></label>
           </fieldset>
           <fieldset><legend>생각할 점</legend>
             {(["important", "opposing_concerns"] as const).map((key, keyIndex) => <div className="dynamic-group" key={key}>

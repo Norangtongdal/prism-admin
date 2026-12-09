@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseThoughtFlowText } from "../src/client/thought-flow";
 import flowExample from "../src/client/thought-flow-example.json";
-import { adminRequest, validateNoticeInput, validateSuspension, validateTeamIssue, type AdminNoticeInput, type TeamIssueInput } from "../src/client/admin-api";
+import { adminRequest, saveTeamIssue, teamIssueToInput, validateNoticeInput, validateSuspension, validateTeamIssue, type AdminNoticeInput, type TeamIssue, type TeamIssueInput } from "../src/client/admin-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -38,6 +38,49 @@ describe("team issue client validation", () => {
     expect(validateTeamIssue({ ...issue, image_url: "javascript:alert(1)" })).toContain("이미지 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).");
     expect(validateTeamIssue({ ...issue, sources: [...issue.sources, { ...issue.sources[0] }] })).toContain("중복된 출처 URL이 있습니다.");
     expect(validateTeamIssue({ ...issue, sources: [{ ...issue.sources[0], url: "https://user:pass@example.org/" }] })).toContain("1번 출처 URL은 사용자 정보가 없는 HTTP(S) 주소여야 합니다 (최대 2,048자).");
+  });
+
+  it("validates video URLs and thumbnails against the app's HTTPS and host restrictions", () => {
+    const validate = (video_url: string, thumbnail_url: string | null = null) =>
+      validateTeamIssue({ ...validIssue(), related_video: { video_url, thumbnail_url } });
+    expect(validate("https://video.example.org/watch", "https://img1.daumcdn.net/thumb.jpg")).toEqual([]);
+    expect(validate("HTTPS://VIDEO.EXAMPLE.ORG:443/watch", "https://t1.daumcdn.net:443/thumb.jpg")).toEqual([]);
+    expect(validate("https://video.example.org/watch")).toEqual([]);
+    expect(validate("http://video.example.org/watch")).toHaveLength(1);
+    expect(validate("")).toHaveLength(1);
+    expect(validate("javascript:alert(1)")).toHaveLength(1);
+    expect(validate("https://localhost/watch")).toHaveLength(1);
+    expect(validate("https://bad_label.example.org/watch")).toHaveLength(1);
+    expect(validate("https://video.example.org:0/watch")).toHaveLength(1);
+    expect(validate("https://video.example.org/isn't")).toHaveLength(1);
+    for (const thumbnail of ["http://img1.daumcdn.net/thumb.jpg", "https://img1.daumcdn.net.example.org/thumb.jpg",
+      "https://img1.daumcdn.net:8443/thumb.jpg", "https://name:pass@img1.daumcdn.net/thumb.jpg",
+      `https://img1.daumcdn.net/${"a".repeat(2048)}`]) {
+      expect(validate("https://video.example.org/watch", thumbnail)).toHaveLength(1);
+    }
+    expect(validate(`https://video.example.org/${"가".repeat(230)}`)).toHaveLength(1);
+  });
+
+  it("sends registered media on create and reopen, and serializes an explicit removal", async () => {
+    const input = { ...validIssue(), related_video: { video_url: "https://video.example.org/watch", thumbnail_url: "https://img1.daumcdn.net/thumb.jpg" } };
+    const item: TeamIssue = { ...input, id: 42, created_at: 1, updated_at: 1, status: "draft",
+      sources: input.sources.map(source => ({ ...source, article_id: 72 })) };
+    const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ item }));
+    vi.stubGlobal("fetch", request);
+    const saved = await saveTeamIssue(null, input);
+    const reopened = teamIssueToInput(saved.item);
+    expect(reopened).toEqual(input);
+    await saveTeamIssue(42, { ...reopened, title: "수정" });
+    await saveTeamIssue(42, { ...reopened, related_video: { ...input.related_video, thumbnail_url: null } });
+    await saveTeamIssue(42, { ...reopened, related_video: null });
+    expect(request.mock.calls.map(([url, init]) => [url, init.method, JSON.parse(String(init.body))]))
+      .toEqual([
+        ["/api/admin/issues", "POST", { ...input, status: "draft" }],
+        ["/api/admin/issues/42", "PUT", { ...input, title: "수정" }],
+        ["/api/admin/issues/42", "PUT", { ...input, related_video: { ...input.related_video, thumbnail_url: null } }],
+        ["/api/admin/issues/42", "PUT", { ...input, related_video: null }],
+      ]);
+    expect(teamIssueToInput({ ...item, related_video: undefined }).related_video).toBeNull();
   });
 });
 
