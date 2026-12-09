@@ -172,29 +172,8 @@ npm run build
 
 3. 같은 Cloudflare 계정에 `prism-api` Worker가 Service Binding으로 보이는지, `aprism.bdev.io` 커스텀 도메인이 준비됐는지 확인한다.
 
-4. 프로덕션 배포를 명시적으로 승인받은 뒤에만 배포한다.
+4. 프로덕션 배포를 명시적으로 승인받은 뒤에만 배포한다. `wrangler.jsonc`에 `account_id`를 두지 않으므로 배포 전에 `CLOUDFLARE_ACCOUNT_ID` 환경 변수를 설정한다.
 
    ```sh
    npm run deploy
    ```
-
-## 배포 기록 (2026-11-23)
-
-- 저장소는 `https://github.com/Norangtongdal/prism-admin`이고 기본 브랜치는 `main`이다.
-- 당시 `main`과 `develop`을 모두 push했다.
-- Worker `prism-admin`은 `aprism.bdev.io` 커스텀 도메인에 배포했다.
-- Worker secret `ADMIN_TOKEN`, `ADMIN_PASSWORD`, `SESSION_SECRET`을 설정했다. 값은 여기에 남기지 않는다.
-- 이 기록은 2026-11-23 시점이다. 확장 관리 화면(2026-11-23 22:02 커밋), QR 코드, 생각 정리 흐름, 운영 지표, 관련 영상은 그 뒤 `develop`에 들어갔다. 이 화면들을 포함한 배포는 저장소에 기록되어 있지 않으므로 다시 배포하려면 별도 승인이 필요하다.
-
-배포 직후 읽기 전용 스모크 검사를 통과했다. 댓글과 이슈는 만들거나 고치지 않았다.
-
-| 요청 | 결과 |
-| --- | --- |
-| `GET /` | 200. SPA 셸과 CSP 응답 |
-| 쿠키 없이 `GET /api/session` | 200. `authenticated: false` |
-| 틀린 비밀번호로 `POST /api/login` | 401 |
-| 저장한 비밀번호로 `POST /api/login` | 200. 서명된 세션 쿠키 수신 |
-| 세션 쿠키로 `GET /api/session` | 200. `authenticated: true` |
-| 쿠키 없이 `GET /api/admin/issues` | 401 |
-| 세션으로 `GET /api/admin/issues` | 200. JSON `items` 배열 |
-| 세션으로 `GET /api/admin/comments?status=reported` | 200. JSON `items` 배열 |

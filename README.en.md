@@ -172,29 +172,8 @@ npm run build
 
 3. Confirm the `prism-api` Worker is visible as a Service Binding in the same Cloudflare account and that the `aprism.bdev.io` custom domain is ready.
 
-4. Deploy only after explicit approval for production.
+4. Deploy only after explicit approval for production. `wrangler.jsonc` has no `account_id`, so set the `CLOUDFLARE_ACCOUNT_ID` environment variable before deploying.
 
    ```sh
    npm run deploy
    ```
-
-## Deployment record (2026-11-23)
-
-- Repository: `https://github.com/Norangtongdal/prism-admin`, with `main` as the default branch.
-- Both `main` and `develop` were pushed at the time.
-- Worker `prism-admin` was deployed to the `aprism.bdev.io` custom domain.
-- Worker secrets `ADMIN_TOKEN`, `ADMIN_PASSWORD`, and `SESSION_SECRET` were configured. Values are intentionally not recorded here.
-- This record is from 2026-11-23. The extended admin screens (committed 2026-11-23 22:02), QR codes, authored thought flow, overview metrics, and related video landed on `develop` afterwards. No deployment that includes those screens is recorded in this repository, so another deploy needs separate approval.
-
-Read-only production smoke checks passed right after deployment. No comments or issues were created or modified.
-
-| Request | Result |
-| --- | --- |
-| `GET /` | 200; SPA shell and CSP response |
-| `GET /api/session` without a cookie | 200; `authenticated: false` |
-| `POST /api/login` with an incorrect password | 401 |
-| `POST /api/login` with the stored password | 200; signed session cookie received |
-| `GET /api/session` with the session cookie | 200; `authenticated: true` |
-| `GET /api/admin/issues` without a cookie | 401 |
-| `GET /api/admin/issues` with a session | 200; JSON `items` array |
-| `GET /api/admin/comments?status=reported` with a session | 200; JSON `items` array |
