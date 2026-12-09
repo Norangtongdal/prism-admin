@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseThoughtFlowText } from "../src/client/thought-flow";
+import { currentAuthoredBriefing, parseAuthoredBriefingText, validateAuthoredBriefing } from "../src/client/authored-briefing";
 import flowExample from "../src/client/thought-flow-example.json";
 import { adminRequest, saveTeamIssue, teamIssueToInput, validateNoticeInput, validateSuspension, validateTeamIssue, type AdminNoticeInput, type TeamIssue, type TeamIssueInput } from "../src/client/admin-api";
 
@@ -15,6 +16,7 @@ function validIssue(): TeamIssueInput {
     image_attribution: "기관 제공",
     thought_chips: { important: ["중요한 점"], opposing_concerns: ["우려 사항"] },
     thought_flow: null,
+    authored_briefing: null,
     sources: [{
       provider: "기관 자료",
       title: "자료 제목",
@@ -143,5 +145,55 @@ describe("demo alignment client helpers", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/admin/issues/42/regenerate-map");
     expect(init?.method).toBe("POST");
     expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
+  });
+});
+
+describe("authored briefing editor", () => {
+  const empty = { question: null, impacts: null, facts: null, fact_titles: null, related: null };
+  const impacts = [
+    { situation: "학생", change: "부담이 줄 수 있어요.", worry: "기준이 바뀔까 걱정돼요.", unknown: "시행 시점은 아직 몰라요." },
+    { situation: "학부모", change: "계획을 다시 세워야 해요.", worry: "비용이 늘까 걱정돼요.", unknown: "지원 범위는 아직 몰라요." },
+    { situation: "교직원", change: "안내할 일이 늘어요.", worry: "문의가 몰릴까 걱정돼요.", unknown: "세부 지침은 아직 몰라요." },
+  ];
+  const full = {
+    question: "어떤 기준이 공정할까요?", impacts,
+    facts: ["첫 사실이에요.", "둘째 사실이에요.", "셋째 사실이에요."], fact_titles: ["무슨 일", "어디까지", "대응"],
+    related: [{ url: "https://source.example.org/report", image_url: "https://images.example.org/t.jpg", video_url: null }],
+  };
+
+  it("accepts the API shape and treats empty text as AI-generated", () => {
+    expect(validateAuthoredBriefing(full)).toEqual([]);
+    expect(validateAuthoredBriefing(empty)).toEqual([]);
+    expect(parseAuthoredBriefingText("")).toEqual({ briefing: null, errors: [] });
+    expect(parseAuthoredBriefingText(JSON.stringify(full)).briefing).toEqual(full);
+  });
+
+  it("mirrors the API rules for each field", () => {
+    expect(validateAuthoredBriefing({ ...empty, question: "물음표가 없어요." })[0]).toContain("오늘의 질문");
+    expect(validateAuthoredBriefing({ ...empty, question: "두 개인가요? 정말일까요?" })[0]).toContain("오늘의 질문");
+    expect(validateAuthoredBriefing({ ...empty, impacts: impacts.slice(0, 2) })).toContain("영향(impacts)은 3~4개여야 합니다.");
+    expect(validateAuthoredBriefing({ ...empty, impacts: [impacts[0], impacts[0], impacts[1]] })[0]).toContain("겹칩니다");
+    expect(validateAuthoredBriefing({ ...empty, impacts: [impacts[0], impacts[1], { ...impacts[2], worry: "걱정된다." }] })[0]).toContain("영향 3번");
+    expect(validateAuthoredBriefing({ ...empty, facts: ["다 체 문장이다."] })[0]).toContain("30초 상황 정리 1번");
+    expect(validateAuthoredBriefing({ ...empty, fact_titles: ["제목"] })[0]).toContain("소제목");
+    expect(validateAuthoredBriefing({ ...full, fact_titles: ["하나"] })[0]).toContain("소제목");
+    expect(validateAuthoredBriefing({ ...empty, related: [{ url: "javascript:alert(1)", image_url: null, video_url: null }] })[0]).toContain("관련 기사·영상 1번");
+    expect(validateAuthoredBriefing({ ...empty, related: [{ url: "https://a.example.org", image_url: "", video_url: null }] })[0]).toContain("image_url");
+    expect(validateAuthoredBriefing({ ...empty, extra: 1 })[0]).toContain("다섯 가지");
+  });
+
+  it("prefills from stored overrides and the cached AI briefing", () => {
+    const cached = JSON.stringify({ question: "AI 질문은 무엇일까요?", impacts, facts: full.facts, fact_titles: full.fact_titles,
+      related: [{ id: 1, url: "https://source.example.org/report", title: "t", provider: "p", category: "사회", published_at: "2026-11-23", summary: null, ai_generated: false, summary_model: null, image_url: "https://images.example.org/t.jpg" }],
+      body: ["본문이에요."] });
+    expect(currentAuthoredBriefing(null, cached)).toEqual({ ...full, question: "AI 질문은 무엇일까요?" });
+    expect(currentAuthoredBriefing({ ...empty, question: "직접 쓴 질문일까요?" }, cached).question).toBe("직접 쓴 질문일까요?");
+    expect(currentAuthoredBriefing(null, JSON.stringify({ question: "잘못된 질문", impacts: [] }))).toEqual(empty);
+    expect(currentAuthoredBriefing(null, null)).toEqual(empty);
+  });
+
+  it("shows the API briefing error detail", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "invalid_briefing", detail: "관련 기사·영상 1번: 이 이슈의 출처이거나 같은 분야의 공개 기사여야 합니다." }, { status: 400 })));
+    await expect(adminRequest("/issues/1", { method: "PUT", body: "{}" })).rejects.toThrow("관련 기사·영상 1번");
   });
 });

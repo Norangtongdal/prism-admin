@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ACTIVE_CATEGORIES, adminRequest, saveTeamIssue, teamIssueToInput, validateTeamIssue, type TeamIssue, type TeamIssueInput, type TeamSource } from "./admin-api";
 import { parseThoughtFlowText, STEP1_UNSURE } from "./thought-flow";
+import { currentAuthoredBriefing, parseAuthoredBriefingText } from "./authored-briefing";
 import flowExample from "./thought-flow-example.json";
 
 const emptySource = (): TeamSource => ({ provider: "", title: "", published_at: "", url: "", attribution: "" });
@@ -12,9 +13,10 @@ const dateTimeInputValue = (value: string): string => {
 };
 const emptyIssue = (): TeamIssueInput => ({
   category: ACTIVE_CATEGORIES[0], title: "", summary: "", body: "", image_url: null, image_attribution: null,
-  thought_chips: { important: [], opposing_concerns: [] }, thought_flow: null, related_video: null, sources: [emptySource()],
+  thought_chips: { important: [], opposing_concerns: [] }, thought_flow: null, authored_briefing: null, related_video: null, sources: [emptySource()],
 });
 const flowText = (issue: TeamIssueInput): string => issue.thought_flow ? JSON.stringify(issue.thought_flow, null, 2) : "";
+const briefingText = (issue: TeamIssueInput): string => issue.authored_briefing ? JSON.stringify(issue.authored_briefing, null, 2) : "";
 
 export function IssuesScreen() {
   const [issues, setIssues] = useState<TeamIssue[]>([]);
@@ -26,6 +28,9 @@ export function IssuesScreen() {
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [flowDraft, setFlowDraft] = useState("");
   const flowPreview = parseThoughtFlowText(flowDraft);
+  const [briefingDraft, setBriefingDraft] = useState("");
+  const [loadedIssue, setLoadedIssue] = useState<TeamIssue | null>(null);
+  const briefingPreview = parseAuthoredBriefingText(briefingDraft);
 
   const loadIssues = useCallback(async () => {
     setLoading(true);
@@ -46,6 +51,8 @@ export function IssuesScreen() {
     setSelectedId(null);
     setForm(emptyIssue());
     setFlowDraft("");
+    setBriefingDraft("");
+    setLoadedIssue(null);
     setValidationErrors([]);
     setError("");
   }
@@ -58,6 +65,8 @@ export function IssuesScreen() {
       setSelectedId(id);
       setForm(input);
       setFlowDraft(flowText(input));
+      setBriefingDraft(briefingText(input));
+      setLoadedIssue(result.item);
       setValidationErrors([]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "이슈를 불러오지 못했습니다.");
@@ -82,11 +91,12 @@ export function IssuesScreen() {
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const flow = parseThoughtFlowText(flowDraft);
-    const errors = [...validateTeamIssue(form), ...flow.errors];
+    const authored = parseAuthoredBriefingText(briefingDraft);
+    const errors = [...validateTeamIssue(form), ...flow.errors, ...authored.errors];
     setValidationErrors(errors);
     setError("");
     if (errors.length > 0) return;
-    const payload = { ...form, thought_flow: flow.flow };
+    const payload = { ...form, thought_flow: flow.flow, authored_briefing: authored.briefing };
     setSaving(true);
     try {
       await saveTeamIssue(selectedId, payload);
@@ -175,6 +185,18 @@ export function IssuesScreen() {
             {flowDraft.trim() && (flowPreview.errors.length
               ? <ul className="validation-list">{flowPreview.errors.slice(0, 6).map((message, index) => <li key={`${index}-${message}`}>{message}</li>)}{flowPreview.errors.length > 6 && <li>외 {flowPreview.errors.length - 6}건</li>}</ul>
               : flowPreview.flow && <p className="muted small">✓ 1단계: {flowPreview.flow.question} · 선택지 {flowPreview.flow.issues.join(" / ")}</p>)}
+          </fieldset>
+          <fieldset><legend>브리핑 직접 편집 (선택)</legend>
+            <p className="muted small">오늘의 질문(question), 영향(impacts), 30초 상황 정리(facts·fact_titles), 관련 기사·영상(related)을 직접 정합니다. 입력한 항목은 AI가 다시 만들어도 바뀌지 않고, null로 둔 항목은 AI가 만듭니다. related의 url은 이 이슈의 출처이거나 같은 분야의 공개 기사여야 하며, image_url은 썸네일, video_url은 영상 링크입니다. 요약·본문·출처를 바꾸면 이전 브리핑을 그대로 보여 주다가 새 브리핑이 만들어지면 AI 항목만 바뀝니다.</p>
+            {loadedIssue?.briefing_stale_token && <p className="muted small">새 AI 브리핑을 기다리는 중입니다. 그동안 앱에는 이전 브리핑이 보입니다.</p>}
+            <div className="input-row">
+              <button type="button" className="secondary-button" disabled={!loadedIssue} onClick={() => loadedIssue && setBriefingDraft(JSON.stringify(currentAuthoredBriefing(loadedIssue.authored_briefing ?? null, loadedIssue.briefing_data), null, 2))}>현재 브리핑 불러오기</button>
+              <button type="button" className="text-button danger-text" disabled={!briefingDraft} onClick={() => setBriefingDraft("")}>비우기</button>
+            </div>
+            <label>브리핑 JSON<textarea className="code-textarea" rows={14} spellCheck={false} value={briefingDraft} onChange={event => setBriefingDraft(event.target.value)} placeholder="비워 두면 모든 항목을 AI가 만듭니다." /></label>
+            {briefingDraft.trim() && (briefingPreview.errors.length
+              ? <ul className="validation-list">{briefingPreview.errors.slice(0, 6).map((message, index) => <li key={`${index}-${message}`}>{message}</li>)}{briefingPreview.errors.length > 6 && <li>외 {briefingPreview.errors.length - 6}건</li>}</ul>
+              : briefingPreview.briefing && <p className="muted small">✓ 오늘의 질문: {briefingPreview.briefing.question ?? "AI"} · 영향 {briefingPreview.briefing.impacts?.length ?? "AI"} · 상황 정리 {briefingPreview.briefing.facts?.length ?? "AI"} · 관련 {briefingPreview.briefing.related?.length ?? "AI"}</p>)}
           </fieldset>
           <fieldset><legend>출처 (1~8개)</legend>
             {form.sources.map((source, index) => <div className="source-editor" key={index}>

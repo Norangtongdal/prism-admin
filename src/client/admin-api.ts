@@ -1,3 +1,4 @@
+import type { AuthoredBriefing } from "./authored-briefing";
 import type { AuthoredThoughtFlow } from "./thought-flow";
 export const CATEGORIES = [
   "정치",
@@ -45,6 +46,8 @@ export interface TeamIssueInput {
   thought_chips: { important: string[]; opposing_concerns: string[] };
   /** Authored 내 생각 정리 flow; null lets the API generate steps with AI. */
   thought_flow: AuthoredThoughtFlow | null;
+  /** Admin-written briefing fields; null (or a null field) lets the API use the AI briefing. */
+  authored_briefing: AuthoredBriefing | null;
   /** Null removes the registered video; omitted responses are from older APIs. */
   related_video?: { video_url: string; thumbnail_url: string | null } | null;
   sources: TeamSource[];
@@ -56,6 +59,10 @@ export interface TeamIssue extends TeamIssueInput {
   updated_at: number;
   status: "draft" | "published";
   sources: Array<TeamSource & { article_id: number }>;
+  /** Cached AI briefing JSON, used to prefill the briefing editor. */
+  briefing_data?: string | null;
+  /** Non-null while a summary/body/source edit awaits a new AI briefing. */
+  briefing_stale_token?: string | null;
 }
 
 export function teamIssueToInput(issue: TeamIssue): TeamIssueInput {
@@ -63,6 +70,7 @@ export function teamIssueToInput(issue: TeamIssue): TeamIssueInput {
     category: issue.category, title: issue.title, summary: issue.summary, body: issue.body,
     image_url: issue.image_url, image_attribution: issue.image_attribution,
     thought_chips: issue.thought_chips, thought_flow: issue.thought_flow ?? null,
+    authored_briefing: issue.authored_briefing ?? null,
     related_video: issue.related_video ?? null,
     sources: issue.sources.map(({ article_id: _articleId, ...source }) => source),
   };
@@ -199,12 +207,13 @@ export async function adminRequest<T>(
         "error" in payload &&
         typeof payload.error === "string"
       ) {
-        message =
-          payload.error === "invalid_input"
+        const detail = "detail" in payload && typeof payload.detail === "string" ? payload.detail : null;
+        message = detail ??
+          (payload.error === "invalid_input"
             ? "입력한 내용을 확인해 주세요."
             : payload.error === "pin_limit"
               ? "고정할 수 있는 항목은 최대 3개입니다."
-              : payload.error;
+              : payload.error);
       }
     } catch {
       // Keep the status-based message when the API response is not JSON.

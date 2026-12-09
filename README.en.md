@@ -88,7 +88,7 @@ The browser calls `/api/admin/*`. After the proxy, the same suffix becomes `/adm
 
 ## Team issue editor
 
-The `팀 이슈` screen lists, creates, edits, publishes, unpublishes, and deletes team issues in one place. Saving sends the whole form. New issues are created with `status: "draft"`, and publishing uses a separate route.
+The `팀 이슈` screen lists, creates, edits, publishes, unpublishes, and deletes team issues in one place. Saving sends the whole form: category, title, summary, body, paired image URL/attribution, thought chips, the optional thought flow and authored briefing, and 1–8 distinct sources. New issues are created with `status: "draft"`, and publishing uses a separate route.
 
 ### Field limits
 
@@ -110,6 +110,14 @@ This optional field takes JSON in the API's `thought_flow` shape. `예시 불러
 - `step2` has an entry for each choice and for `아직 잘 모르겠어요`, each with `question`, three `keywords`, three `clues`, and `next`.
 - Each `next` entry, keyed by a keyword, a clue, or `아직 잘 모르겠어요`, has a `question` and three `keywords`.
 - The app adds the `아직 잘 모르겠어요` and `직접 입력` chips, so the JSON must not include them.
+
+### Authored briefing fields
+
+This optional field takes JSON in the API's `authored_briefing` shape. The top-level keys are `question`, `impacts`, `facts`, `fact_titles`, and `related`; a field left as `null` comes from AI, and each `related` item is `{url, image_url, video_url}`.
+
+`현재 브리핑 불러오기` fills the editor with the stored overrides plus any field from the cached AI briefing that passes the rules. The client mirrors the API's text and shape rules. The API also checks that each related URL is one of the issue's sources or a public article of the same category, and its `invalid_briefing` `detail` message is shown as the save error.
+
+AI regeneration never overwrites saved fields. Saving a changed summary, body, or source list keeps the previous briefing visible until a new one is generated; editing only the title, image, thought chips, or flow does not trigger regeneration. Empty editor text sends `null` and clears the overrides.
 
 ## Overview metrics and CSV export
 
