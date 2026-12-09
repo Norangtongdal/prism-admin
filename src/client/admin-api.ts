@@ -289,3 +289,39 @@ export function validateSuspension(
     errors.push("정지 종료 시각은 현재보다 뒤여야 합니다.");
   return errors;
 }
+
+/** Demo alignment: operator funnel, step-1 distribution, draft sources and the
+ *  latest opinion map for every team issue. */
+export interface AdminOverviewIssue {
+  id: number;
+  title: string;
+  category: string;
+  funnel: { briefing: number; thought: number; comment: number; map: number };
+  comments: { total: number; hidden: number; deleted: number; fromDraft: number; draftEdited: number };
+  modes: Array<{ mode: string; n: number }>;
+  sources: Array<{ source: string; form: number | null; n: number }>;
+  s1: Record<string, number>;
+  map: null | {
+    analyzedAt: number;
+    groups: Array<{ id: string; name: string; count: number; claim: string }>;
+  };
+}
+
+export interface AdminOverview {
+  users: number;
+  active: number;
+  issues: AdminOverviewIssue[];
+  now: number;
+}
+
+export const getAdminOverview = (): Promise<AdminOverview> => adminRequest<AdminOverview>("/overview");
+
+/** Drops the cached map; the next app read rebuilds it from current comments. */
+export const regenerateMap = (issueId: number): Promise<{ status: string; action: string; started: boolean }> =>
+  adminRequest(`/issues/${issueId}/regenerate-map`, { method: "POST", body: "{}" });
+
+export type ExportTable = "participants" | "comments" | "thoughts" | "events" | "users";
+
+/** Browser download URL: the session cookie authorises the proxied request. */
+export const exportUrl = (table: ExportTable): string =>
+  `/api/admin/export?table=${encodeURIComponent(table)}`;

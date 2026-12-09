@@ -1224,3 +1224,17 @@ p {
 }
 
 .code-textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; }
+
+/* Demo alignment: operator overview */
+.overview-exports { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.overview-exports a { text-decoration: none; }
+.overview-issues { display: grid; gap: 18px; margin-top: 18px; }
+.overview-card { border: 1px solid var(--border, #ddd); border-radius: 12px; padding: 16px; }
+.overview-funnel { display: grid; gap: 6px; margin: 12px 0; }
+.overview-funnel-row { display: grid; grid-template-columns: 84px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
+.overview-bar { height: 8px; border-radius: 999px; background: #e9edf5; overflow: hidden; }
+.overview-bar i { display: block; height: 100%; background: #4c6fff; }
+.overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.overview-grid h3 { font-size: 13px; margin: 8px 0 6px; }
+.overview-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.overview-list li { display: flex; justify-content: space-between; gap: 8px; }

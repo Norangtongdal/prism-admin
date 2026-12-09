@@ -88,3 +88,17 @@ describe("authored thought flow editor", () => {
     expect(parseThoughtFlowText(JSON.stringify(strayNext)).errors).toContain(`2단계 「${branch}」: next에 키워드·단서가 아닌 항목이 있습니다: 지운 단서`);
   });
 });
+
+describe("demo alignment client helpers", () => {
+  it("builds the proxied CSV URL and posts the force-regenerate action", async () => {
+    const { exportUrl, regenerateMap } = await import("../src/client/admin-api");
+    expect(exportUrl("participants")).toBe("/api/admin/export?table=participants");
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ status: "ok", action: "regenerate-map", started: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await regenerateMap(42)).toMatchObject({ action: "regenerate-map" });
+    const [, init] = fetchMock.mock.calls[0];
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/admin/issues/42/regenerate-map");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
+  });
+});

@@ -5,14 +5,16 @@ import { CommentsScreen } from "./comments-screen";
 import { DashboardScreen } from "./dashboard-screen";
 import { IssuesScreen } from "./issues-screen";
 import { NoticesScreen } from "./notices-screen";
+import { OverviewScreen } from "./overview-screen";
 import { QrScreen } from "./qr-screen";
 import { ReportsScreen } from "./reports-screen";
 import { UsersScreen } from "./users-screen";
 
 type AuthState = "loading" | "logged-out" | "logged-in";
-type Screen = "dashboard" | "reports" | "users" | "crawled-issues" | "issues" | "notices" | "audit" | "comments" | "qr";
+type Screen = "dashboard" | "overview" | "reports" | "users" | "crawled-issues" | "issues" | "notices" | "audit" | "comments" | "qr";
 const SCREEN_TITLES: Record<Screen, string> = {
   dashboard: "대시보드",
+  overview: "운영 지표",
   reports: "신고 처리",
   users: "사용자 관리",
   "crawled-issues": "수집 이슈",
@@ -91,6 +93,7 @@ export function AdminApp() {
         <p className="nav-label">관리</p>
         <nav aria-label="관리 메뉴">
           <button className={`nav-item ${screen === "dashboard" ? "active" : ""}`} onClick={() => setScreen("dashboard")}><span aria-hidden="true">◫</span>대시보드</button>
+          <button className={`nav-item ${screen === "overview" ? "active" : ""}`} onClick={() => setScreen("overview")}><span aria-hidden="true">◎</span>운영 지표</button>
           <button className={`nav-item ${screen === "reports" ? "active" : ""}`} onClick={() => setScreen("reports")}><span aria-hidden="true">⚑</span>신고 처리</button>
           <button className={`nav-item ${screen === "users" ? "active" : ""}`} onClick={() => setScreen("users")}><span aria-hidden="true">♙</span>사용자 관리</button>
           <button className={`nav-item ${screen === "crawled-issues" ? "active" : ""}`} onClick={() => setScreen("crawled-issues")}><span aria-hidden="true">⌕</span>수집 이슈</button>
@@ -105,6 +108,7 @@ export function AdminApp() {
       <main className="main-panel">
         <header className="topbar"><div><p className="eyebrow">WORKSPACE</p><h1>{SCREEN_TITLES[screen]}</h1></div><button className="logout-button" onClick={() => void logout()}>로그아웃</button></header>
         {screen === "dashboard" && <DashboardScreen />}
+        {screen === "overview" && <OverviewScreen />}
         {screen === "reports" && <ReportsScreen />}
         {screen === "users" && <UsersScreen />}
         {screen === "crawled-issues" && <CrawledIssuesScreen onGenerateQr={(issueId) => { setQrIssueId(issueId); setScreen("qr"); }} />}
