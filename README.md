@@ -185,3 +185,7 @@ npm run build
    ```sh
    npm run deploy
    ```
+
+## 라이선스
+
+이 저장소의 소스 코드는 [Apache License 2.0](LICENSE)으로 배포한다. 저작권 표기는 `Copyright 2026 NorangTongDal`이고, 기여자 목록과 고지는 [NOTICE](NOTICE)에 있다. 제3자 소프트웨어와 콘텐츠는 각 권리자의 라이선스를 따른다.

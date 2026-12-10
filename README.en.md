@@ -185,3 +185,7 @@ npm run build
    ```sh
    npm run deploy
    ```
+
+## License
+
+The source code in this repository is licensed under the [Apache License 2.0](LICENSE). The copyright notice is `Copyright 2026 NorangTongDal`; the contributor list and attribution notice are in [NOTICE](NOTICE). Third-party software and content remain under their own licenses.
